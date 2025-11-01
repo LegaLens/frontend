@@ -1,0 +1,36 @@
+stages:
+  - build
+  - deploy
+
+image: node:22
+
+cache:
+  paths:
+    - node_modules/
+
+variables:
+  # Adjust if your build output folder differs (e.g. .next, dist)
+  BUILD_DIR: build
+
+before_script:
+  - npm ci
+
+build:
+  stage: build
+  script:
+    - npm run build
+  artifacts:
+    paths:
+      - $BUILD_DIR/
+  only:
+    - main
+
+deploy:
+  stage: deploy
+  image: python:3.11
+  before_script:
+    - pip install awscli
+  script:
+    - aws s3 sync $BUILD_DIR/ s3://$S3_BUCKET_NAME --delete
+  only:
+    - main

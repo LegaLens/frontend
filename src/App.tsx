@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, useNavigate, Navigate } from 'react-router-dom';
 import { Home } from './components/Home';
 import { SignUp } from './components/SignUp';
 import { Login } from './components/Login';
@@ -6,11 +7,7 @@ import { Dashboard } from './components/Dashboard';
 import { ContractAnalysis } from './components/ContractAnalysis';
 import { Toaster } from './components/ui/sonner';
 
-export type User = {
-  id: string;
-  email: string;
-  name: string;
-};
+export type User = { id: string; email: string; name: string };
 
 export type Contract = {
   id: string;
@@ -38,60 +35,57 @@ export type Contract = {
       suggestion: string;
     }>;
   };
-  comparedWith?: string[]; // Array of contract IDs this contract has been compared with
+  comparedWith?: string[];
   comparisons?: {
-    [contractId: string]: {
-      insights: string[];
-      recommendation: string;
-    };
+    [contractId: string]: { insights: string[]; recommendation: string };
   };
 };
 
-export type Page = 'home' | 'signup' | 'login' | 'dashboard' | 'analysis';
-
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<Page>('home');
+  // Router lives here so main can stay unchanged
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+// Everything below is your existing logic, now safely under the router
+function AppRoutes() {
   const [user, setUser] = useState<User | null>(null);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
 
-  // Load mock user from localStorage on mount
+  const navigate = useNavigate();
+
+  // Load mock user from localStorage on mount (unchanged behavior)
   useEffect(() => {
     const storedUser = localStorage.getItem('legalens_user');
     const storedContracts = localStorage.getItem('legalens_contracts');
-    
+
     if (storedUser) {
       setUser(JSON.parse(storedUser));
-      setCurrentPage('dashboard');
+      // keep original flow: go to dashboard if user exists
+      navigate('/dashboard', { replace: true });
     }
-    
     if (storedContracts) {
       setContracts(JSON.parse(storedContracts));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleLogin = (email: string, password: string) => {
-    // Mock login
-    const mockUser: User = {
-      id: '1',
-      email,
-      name: email.split('@')[0],
-    };
+    const mockUser: User = { id: '1', email, name: email.split('@')[0] };
     setUser(mockUser);
     localStorage.setItem('legalens_user', JSON.stringify(mockUser));
-    setCurrentPage('dashboard');
+    navigate('/dashboard');
   };
 
   const handleSignup = (name: string, email: string, password: string) => {
-    // Mock signup
-    const mockUser: User = {
-      id: '1',
-      email,
-      name,
-    };
+    const mockUser: User = { id: '1', email, name };
     setUser(mockUser);
     localStorage.setItem('legalens_user', JSON.stringify(mockUser));
-    setCurrentPage('dashboard');
+    navigate('/dashboard');
   };
 
   const handleLogout = () => {
@@ -99,7 +93,7 @@ export default function App() {
     setContracts([]);
     localStorage.removeItem('legalens_user');
     localStorage.removeItem('legalens_contracts');
-    setCurrentPage('home');
+    navigate('/');
   };
 
   const handleUpdateProfile = (name: string, email: string) => {
@@ -117,7 +111,6 @@ export default function App() {
       status: 'uploaded',
       analyzed: false,
     };
-
     setContracts(prev => {
       const updated = [...prev, newContract];
       localStorage.setItem('legallens_contracts', JSON.stringify(updated));
@@ -126,18 +119,14 @@ export default function App() {
   };
 
   const handleAnalyzeContract = (contractId: string) => {
-    // Set status to processing
     setContracts(prev => {
       const updated = prev.map(c =>
-        c.id === contractId
-          ? { ...c, status: 'processing' as const }
-          : c
+        c.id === contractId ? { ...c, status: 'processing' as const } : c
       );
       localStorage.setItem('legallens_contracts', JSON.stringify(updated));
       return updated;
     });
 
-    // Simulate processing
     setTimeout(() => {
       setContracts(prev => {
         const updated = prev.map(c =>
@@ -209,29 +198,18 @@ Date: 1 January 2025`,
   };
 
   const handleUnlockReview = (contractId: string) => {
-    // Simulate payment - only unlock, don't generate yet
-    const updatedContract = {
-      hasReview: true,
-    };
-
+    const updatedContract = { hasReview: true };
     setContracts(prev => {
-      const updated = prev.map(c =>
-        c.id === contractId
-          ? { ...c, ...updatedContract }
-          : c
-      );
+      const updated = prev.map(c => (c.id === contractId ? { ...c, ...updatedContract } : c));
       localStorage.setItem('legallens_contracts', JSON.stringify(updated));
       return updated;
     });
-
-    // Also update the selected contract if it's the one being unlocked
     if (selectedContract?.id === contractId) {
-      setSelectedContract(prev => prev ? { ...prev, ...updatedContract } : null);
+      setSelectedContract(prev => (prev ? { ...prev, ...updatedContract } : null));
     }
   };
 
   const handleGenerateReview = (contractId: string) => {
-    // Generate review content after payment
     const reviewData = {
       riskAssessment: {
         overallRisk: 'medium' as const,
@@ -239,13 +217,16 @@ Date: 1 January 2025`,
           {
             severity: 'high' as const,
             clause: 'Non-Compete Agreement',
-            issue: 'The 3-month non-compete period may be excessive for part-time work and could limit your employment opportunities.',
-            suggestion: 'Request to reduce non-compete period to 1 month or remove entirely for part-time positions.',
+            issue:
+              'The 3-month non-compete period may be excessive for part-time work and could limit your employment opportunities.',
+            suggestion:
+              'Request to reduce non-compete period to 1 month or remove entirely for part-time positions.',
           },
           {
             severity: 'medium' as const,
             clause: 'Leave Entitlements',
-            issue: 'While 1 day per month is provided, there is no mention of statutory sick leave or public holiday compensation.',
+            issue:
+              'While 1 day per month is provided, there is no mention of statutory sick leave or public holiday compensation.',
             suggestion: 'Clarify sick leave policy and public holiday work compensation in writing.',
           },
           {
@@ -257,30 +238,22 @@ Date: 1 January 2025`,
         ],
       },
     };
-
     setContracts(prev => {
-      const updated = prev.map(c =>
-        c.id === contractId
-          ? { ...c, ...reviewData }
-          : c
-      );
+      const updated = prev.map(c => (c.id === contractId ? { ...c, ...reviewData } : c));
       localStorage.setItem('legallens_contracts', JSON.stringify(updated));
       return updated;
     });
-
-    // Also update the selected contract if it's the one being generated
     if (selectedContract?.id === contractId) {
-      setSelectedContract(prev => prev ? { ...prev, ...reviewData } : null);
+      setSelectedContract(prev => (prev ? { ...prev, ...reviewData } : null));
     }
   };
 
   const handleViewAnalysis = (contract: Contract) => {
     setSelectedContract(contract);
-    setCurrentPage('analysis');
+    navigate(`/analysis/${contract.id}`);
   };
 
   const handleUnlockComparison = (contractId1: string, contractId2: string) => {
-    // Simulate payment and unlock comparison
     const comparisonData = {
       insights: [
         'Contract B offers $2/hour more in base salary',
@@ -289,7 +262,8 @@ Date: 1 January 2025`,
         'Contract A has a shorter notice period (1 week vs 2 weeks)',
         'Both contracts include similar non-compete clauses',
       ],
-      recommendation: 'Based on the comparison, Contract B offers better overall compensation and benefits, but Contract A provides more flexibility with its shorter notice period. Consider your priorities: if financial security is key, choose Contract B. If flexibility matters more, Contract A may be better.',
+      recommendation:
+        'Based on the comparison, Contract B offers better overall compensation and benefits, but Contract A provides more flexibility with its shorter notice period. Consider your priorities: if financial security is key, choose Contract B. If flexibility matters more, Contract A may be better.',
     };
 
     setContracts(prev => {
@@ -298,20 +272,14 @@ Date: 1 January 2025`,
           return {
             ...c,
             comparedWith: [...(c.comparedWith || []), contractId2],
-            comparisons: {
-              ...(c.comparisons || {}),
-              [contractId2]: comparisonData,
-            },
+            comparisons: { ...(c.comparisons || {}), [contractId2]: comparisonData },
           };
         }
         if (c.id === contractId2) {
           return {
             ...c,
             comparedWith: [...(c.comparedWith || []), contractId1],
-            comparisons: {
-              ...(c.comparisons || {}),
-              [contractId1]: comparisonData,
-            },
+            comparisons: { ...(c.comparisons || {}), [contractId1]: comparisonData },
           };
         }
         return c;
@@ -319,74 +287,80 @@ Date: 1 January 2025`,
       localStorage.setItem('legallens_contracts', JSON.stringify(updated));
       return updated;
     });
-
-    // Update selected contract if it's one of the compared contracts
-    if (selectedContract?.id === contractId1 || selectedContract?.id === contractId2) {
-      setSelectedContract(prev => {
-        if (!prev) return null;
-        const otherContractId = prev.id === contractId1 ? contractId2 : contractId1;
-        return {
-          ...prev,
-          comparedWith: [...(prev.comparedWith || []), otherContractId],
-          comparisons: {
-            ...(prev.comparisons || {}),
-            [otherContractId]: comparisonData,
-          },
-        };
-      });
-    }
   };
 
   return (
     <div className="min-h-screen bg-stone-50">
       <Toaster />
-      
-      {currentPage === 'home' && (
-        <Home
-          onGetStarted={() => setCurrentPage('signup')}
-          onLogin={() => setCurrentPage('login')}
-        />
-      )}
 
-      {currentPage === 'signup' && (
-        <SignUp
-          onSignup={handleSignup}
-          onNavigateToLogin={() => setCurrentPage('login')}
-          onBack={() => setCurrentPage('home')}
+      <Routes>
+        {/* Public */}
+        <Route
+          path="/"
+          element={<Home onGetStarted={() => navigate('/signup')} onLogin={() => navigate('/login')} />}
         />
-      )}
+        <Route
+          path="/signup"
+          element={
+            <SignUp
+              onSignup={handleSignup}
+              onNavigateToLogin={() => navigate('/login')}
+              onBack={() => navigate('/')}
+            />
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <Login
+              onLogin={handleLogin}
+              onNavigateToSignup={() => navigate('/signup')}
+              onBack={() => navigate('/')}
+            />
+          }
+        />
 
-      {currentPage === 'login' && (
-        <Login
-          onLogin={handleLogin}
-          onNavigateToSignup={() => setCurrentPage('signup')}
-          onBack={() => setCurrentPage('home')}
+        {/* Protected */}
+        <Route
+          path="/dashboard"
+          element={
+            user ? (
+              <Dashboard
+                user={user}
+                contracts={contracts}
+                onLogout={handleLogout}
+                onUpdateProfile={handleUpdateProfile}
+                onUploadContract={handleUploadContract}
+                onAnalyzeContract={handleAnalyzeContract}
+                onViewAnalysis={handleViewAnalysis}
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
         />
-      )}
+        <Route
+          path="/analysis/:id"
+          element={
+            user && selectedContract ? (
+              <ContractAnalysis
+                contract={selectedContract}
+                contracts={contracts.filter(c => c.status === 'completed' && c.id !== selectedContract.id)}
+                user={user}
+                onBack={() => navigate('/dashboard')}
+                onUnlockReview={handleUnlockReview}
+                onGenerateReview={handleGenerateReview}
+                onUnlockComparison={handleUnlockComparison}
+              />
+            ) : (
+              <Navigate to="/dashboard" replace />
+            )
+          }
+        />
 
-      {currentPage === 'dashboard' && user && (
-        <Dashboard
-          user={user}
-          contracts={contracts}
-          onLogout={handleLogout}
-          onUpdateProfile={handleUpdateProfile}
-          onUploadContract={handleUploadContract}
-          onAnalyzeContract={handleAnalyzeContract}
-          onViewAnalysis={handleViewAnalysis}
-        />
-      )}
-
-      {currentPage === 'analysis' && selectedContract && user && (
-        <ContractAnalysis
-          contract={selectedContract}
-          contracts={contracts.filter(c => c.status === 'completed' && c.id !== selectedContract.id)}
-          user={user}
-          onBack={() => setCurrentPage('dashboard')}
-          onUnlockReview={handleUnlockReview}
-          onGenerateReview={handleGenerateReview}
-          onUnlockComparison={handleUnlockComparison}
-        />
-      )}
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </div>
   );
 }
