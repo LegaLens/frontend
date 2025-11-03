@@ -67,34 +67,35 @@ function AppRoutes() {
 
   const navigate = useNavigate();
 
-  // Load mock user from localStorage on mount (unchanged behavior)
   useEffect(() => {
     const storedUser = localStorage.getItem('legalens_user');
     const storedContracts = localStorage.getItem('legalens_contracts');
 
     if (storedUser) {
       setUser(JSON.parse(storedUser));
-      // keep original flow: go to dashboard if user exists
-      navigate('/dashboard', { replace: true });
+
+      const publicPaths = ["/", "/login", "/signup"];
+      const currentPath = window.location.pathname;
+
+      // Only redirect if the user is on a non-public page
+      if (!publicPaths.includes(currentPath)) {
+        navigate("/dashboard", { replace: true });
+      }
     }
+
     if (storedContracts) {
       setContracts(JSON.parse(storedContracts));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleLogin = (email: string, password: string) => {
-    const mockUser: User = { id: '1', email, name: email.split('@')[0] };
-    setUser(mockUser);
-    localStorage.setItem('legalens_user', JSON.stringify(mockUser));
-    navigate('/dashboard');
+
+  const handleLogin = () => {
+    window.location.href = "https://api.legalens.org/account-service/account-service/login";
   };
 
-  const handleSignup = (name: string, email: string, password: string) => {
-    const mockUser: User = { id: '1', email, name };
-    setUser(mockUser);
-    localStorage.setItem('legalens_user', JSON.stringify(mockUser));
-    navigate('/dashboard');
+  const handleSignup = () => {
+    window.location.href = "https://api.legalens.org/account-service/account-service/signup";
   };
 
   const handleLogout = () => {
@@ -219,7 +220,7 @@ function AppRoutes() {
     const updatedContract = { hasReview: true };
     setContracts(prev => {
       const updated = prev.map(c => (c.id === contractId ? { ...c, ...updatedContract } : c));
-      localStorage.setItem('legallens_contracts', JSON.stringify(updated));
+      localStorage.setItem('legalens_contracts', JSON.stringify(updated));
       return updated;
     });
     if (selectedContract?.id === contractId) {
@@ -227,42 +228,36 @@ function AppRoutes() {
     }
   };
 
-  const handleGenerateReview = (contractId: string) => {
-    const reviewData = {
-      riskAssessment: {
-        overallRisk: 'medium' as const,
-        issues: [
-          {
-            severity: 'high' as const,
-            clause: 'Non-Compete Agreement',
-            issue:
-              'The 3-month non-compete period may be excessive for part-time work and could limit your employment opportunities.',
-            suggestion:
-              'Request to reduce non-compete period to 1 month or remove entirely for part-time positions.',
-          },
-          {
-            severity: 'medium' as const,
-            clause: 'Leave Entitlements',
-            issue:
-              'While 1 day per month is provided, there is no mention of statutory sick leave or public holiday compensation.',
-            suggestion: 'Clarify sick leave policy and public holiday work compensation in writing.',
-          },
-          {
-            severity: 'low' as const,
-            clause: 'Transportation',
-            issue: 'Contract requires you to provide own transportation without compensation.',
-            suggestion: 'Consider negotiating a transport allowance, especially for late-night events.',
-          },
-        ],
-      },
-    };
-    setContracts(prev => {
-      const updated = prev.map(c => (c.id === contractId ? { ...c, ...reviewData } : c));
-      localStorage.setItem('legallens_contracts', JSON.stringify(updated));
-      return updated;
-    });
-    if (selectedContract?.id === contractId) {
-      setSelectedContract(prev => (prev ? { ...prev, ...reviewData } : null));
+  const handleGenerateReview = async (contractId: string) => {
+    try {
+      const response = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_analysis/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          extract_id: contractId,
+          analysis_type: "review",
+        }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || "Failed to generate review");
+      }
+
+      const data = await response.json();
+
+      setContracts(prev => {
+        const updated = prev.map(c =>
+          c.id === contractId
+            ? { ...c, hasReview: true, riskAssessment: data.result }
+            : c
+        );
+        localStorage.setItem("legalens_contracts", JSON.stringify(updated));
+        return updated;
+      });
+    } catch (err: any) {
+      console.error("Review generation failed:", err);
+      alert(`Review generation failed: ${err.message}`);
     }
   };
 
@@ -271,41 +266,51 @@ function AppRoutes() {
     navigate(`/analysis/${contract.id}`);
   };
 
-  const handleUnlockComparison = (contractId1: string, contractId2: string) => {
-    const comparisonData = {
-      insights: [
-        'Contract B offers $2/hour more in base salary',
-        'Contract A has better leave benefits (12 days vs 6 days annually)',
-        'Contract B includes health insurance, Contract A does not',
-        'Contract A has a shorter notice period (1 week vs 2 weeks)',
-        'Both contracts include similar non-compete clauses',
-      ],
-      recommendation:
-        'Based on the comparison, Contract B offers better overall compensation and benefits, but Contract A provides more flexibility with its shorter notice period. Consider your priorities: if financial security is key, choose Contract B. If flexibility matters more, Contract A may be better.',
-    };
-
-    setContracts(prev => {
-      const updated = prev.map(c => {
-        if (c.id === contractId1) {
-          return {
-            ...c,
-            comparedWith: [...(c.comparedWith || []), contractId2],
-            comparisons: { ...(c.comparisons || {}), [contractId2]: comparisonData },
-          };
-        }
-        if (c.id === contractId2) {
-          return {
-            ...c,
-            comparedWith: [...(c.comparedWith || []), contractId1],
-            comparisons: { ...(c.comparisons || {}), [contractId1]: comparisonData },
-          };
-        }
-        return c;
+  const handleUnlockComparison = async (contractId1: string, contractId2: string) => {
+    try {
+      const response = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_comparison/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          extract_1_id: contractId1,
+          extract_2_id: contractId2,
+        }),
       });
-      localStorage.setItem('legallens_contracts', JSON.stringify(updated));
-      return updated;
-    });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || "Failed to generate comparison");
+      }
+
+      const data = await response.json();
+
+      setContracts(prev => {
+        const updated = prev.map(c => {
+          if (c.id === contractId1) {
+            return {
+              ...c,
+              comparedWith: [...(c.comparedWith || []), contractId2],
+              comparisons: { ...(c.comparisons || {}), [contractId2]: data.result },
+            };
+          }
+          if (c.id === contractId2) {
+            return {
+              ...c,
+              comparedWith: [...(c.comparedWith || []), contractId1],
+              comparisons: { ...(c.comparisons || {}), [contractId1]: data.result },
+            };
+          }
+          return c;
+        });
+        localStorage.setItem("legalens_contracts", JSON.stringify(updated));
+        return updated;
+      });
+    } catch (err: any) {
+      console.error("Comparison generation failed:", err);
+      alert(`Comparison failed: ${err.message}`);
+    }
   };
+
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -315,27 +320,7 @@ function AppRoutes() {
         {/* Public */}
         <Route
           path="/"
-          element={<Home onGetStarted={() => navigate('/signup')} onLogin={() => navigate('/login')} />}
-        />
-        <Route
-          path="/signup"
-          element={
-            <SignUp
-              onSignup={handleSignup}
-              onNavigateToLogin={() => navigate('/login')}
-              onBack={() => navigate('/')}
-            />
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            <Login
-              onLogin={handleLogin}
-              onNavigateToSignup={() => navigate('/signup')}
-              onBack={() => navigate('/')}
-            />
-          }
+          element={<Home onGetStarted={handleSignup} onLogin={handleLogin} />}
         />
 
         {/* Protected */}
