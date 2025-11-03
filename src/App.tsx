@@ -7,6 +7,15 @@ import { Dashboard } from './components/Dashboard';
 import { ContractAnalysis } from './components/ContractAnalysis';
 import { Toaster } from './components/ui/sonner';
 
+export const BACKEND_BASE_URL =
+  window.location.hostname === "legalens.org"
+    ? "https://api.legalens.org"
+    : "http://localhost:8080";
+
+export const UPLOAD_CONTRACT_API = "https://api.legalens.org/upload-contract";
+
+
+
 export type User = { id: string; email: string; name: string };
 
 export type Contract = {
@@ -103,99 +112,108 @@ function AppRoutes() {
     localStorage.setItem('legalens_user', JSON.stringify(updatedUser));
   };
 
-  const handleUploadContract = (file: File) => {
-    const newContract: Contract = {
-      id: Date.now().toString(),
-      name: file.name,
-      uploadDate: new Date().toISOString(),
-      status: 'uploaded',
-      analyzed: false,
-    };
-    setContracts(prev => {
-      const updated = [...prev, newContract];
-      localStorage.setItem('legallens_contracts', JSON.stringify(updated));
-      return updated;
-    });
+  const handleUploadContract = async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('enable_ocr', 'true');
+
+    try {
+      const response = await fetch(`${UPLOAD_CONTRACT_API}/contract/upload`, {
+        method: 'POST',
+        headers: {
+          'X-Cognito-User': user?.id || 'guest_user',
+        },
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        console.error('Upload error response:', error);
+        throw new Error(error.message || 'Upload failed');
+      }
+
+      const data = await response.json();
+
+      const newContract: Contract = {
+        id: data.extract_id || Date.now().toString(),
+        name: data.metadata.file_name,
+        uploadDate: data.created_at,
+        status: 'uploaded',
+        analyzed: data.metadata.analysed,
+        fileContent: data.content?.text || '',
+      };
+
+      setContracts(prev => {
+        const updated = [...prev, newContract];
+        localStorage.setItem('legalens_contracts', JSON.stringify(updated));
+        return updated;
+      });
+
+      console.log('✅ Upload successful:', data);
+    } catch (err: any) {
+      console.error('❌ Upload failed:', err);
+      alert(`Upload failed: ${err.message}`);
+    }
   };
 
-  const handleAnalyzeContract = (contractId: string) => {
+
+  const handleAnalyzeContract = async (contractId: string) => {
+    // Step 1: mark the contract as processing
     setContracts(prev => {
       const updated = prev.map(c =>
-        c.id === contractId ? { ...c, status: 'processing' as const } : c
+        c.id === contractId ? { ...c, status: "processing" as const } : c
       );
-      localStorage.setItem('legallens_contracts', JSON.stringify(updated));
+      localStorage.setItem("legalens_contracts", JSON.stringify(updated));
       return updated;
     });
 
-    setTimeout(() => {
+    try {
+      // Step 2: call your Django API
+      const response = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_analysis/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          extract_id: contractId,
+          analysis_type: "summary",
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        console.error("Backend error:", error);
+        throw new Error(error.error || "Analysis request failed");
+      }
+
+      const data = await response.json();
+
+      // Step 3: update the contract with the backend result
       setContracts(prev => {
         const updated = prev.map(c =>
           c.id === contractId
             ? {
                 ...c,
-                status: 'completed' as const,
+                status: "completed" as const,
                 analyzed: true,
-                fileContent: `EMPLOYMENT CONTRACT
-
-THIS AGREEMENT is made on 1 January 2025
-
-BETWEEN: EventPro Singapore Pte Ltd (the "Employer")
-AND: [Employee Name] (the "Employee")
-
-1. POSITION AND DUTIES
-The Employee is employed as an Event Coordinator on a part-time, fixed-term basis for a period of six (6) months.
-
-2. COMPENSATION
-2.1 The Employee shall be paid S$18.00 per hour.
-2.2 Overtime work shall be compensated at one and a half times (1.5x) the regular hourly rate.
-
-3. WORKING HOURS
-Working hours will be variable, typically ranging from 20 to 30 hours per week, depending on event schedules.
-
-4. LEAVE ENTITLEMENTS
-4.1 The Employee is entitled to one (1) day of paid leave per month, prorated based on hours worked.
-4.2 Leave must be requested at least two weeks in advance.
-
-5. NOTICE PERIOD
-Either party may terminate this contract with one (1) week's written notice.
-
-6. TRANSPORTATION
-The Employee is required to provide their own transportation to event venues.
-
-7. CONFIDENTIALITY
-The Employee agrees to maintain strict confidentiality regarding all company information and client details.
-
-8. NON-COMPETE CLAUSE
-The Employee agrees not to engage in similar event coordination work with competing companies for a period of three (3) months following termination of this contract.
-
-9. GOVERNING LAW
-This contract shall be governed by the laws of Singapore.
-
-SIGNED: ______________________
-Date: 1 January 2025`,
-                summary: {
-                  jobTitle: 'Event Coordinator',
-                  employer: 'EventPro Singapore Pte Ltd',
-                  salary: '$18/hour',
-                  workingHours: 'Variable, typically 20-30 hours/week',
-                  leaveDays: '1 day per month (prorated)',
-                  noticePeriod: '1 week',
-                  keyTerms: [
-                    'Fixed-term contract for 6 months',
-                    'Overtime paid at 1.5x rate',
-                    'Must provide own transportation',
-                    'Confidentiality clause included',
-                    'Non-compete for 3 months after termination',
-                  ],
-                },
+                summary: data.result,
               }
             : c
         );
-        localStorage.setItem('legallens_contracts', JSON.stringify(updated));
+        localStorage.setItem("legalens_contracts", JSON.stringify(updated));
         return updated;
       });
-    }, 3000);
+    } catch (err: any) {
+      console.error("Error during contract analysis:", err);
+      setContracts(prev => {
+        const updated = prev.map(c =>
+          c.id === contractId ? { ...c, status: "failed" as const } : c
+        );
+        localStorage.setItem("legalens_contracts", JSON.stringify(updated));
+        return updated;
+      });
+      alert(`Analysis failed: ${err.message}`);
+    }
   };
+
 
   const handleUnlockReview = (contractId: string) => {
     const updatedContract = { hasReview: true };
