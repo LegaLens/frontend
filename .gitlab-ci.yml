@@ -1,5 +1,6 @@
 stages:
   - build
+  - release
   - deploy
 
 image: node:22
@@ -9,8 +10,11 @@ cache:
     - node_modules/
 
 variables:
-  # Adjust if your build output folder differs (e.g. .next, dist)
   BUILD_DIR: build
+  # Customize these for your AWS setup
+  AWS_DEFAULT_REGION: us-east-1
+  ECR_REPOSITORY: cs302-frontend
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
 
 before_script:
   - npm ci
@@ -19,9 +23,33 @@ build:
   stage: build
   script:
     - npm run build
+    - echo "Build completed"
   artifacts:
     paths:
       - $BUILD_DIR/
+  only:
+    - main
+
+release:
+  stage: release
+  image: docker:27.0.3
+  services:
+    - docker:dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375/
+    DOCKER_DRIVER: overlay2
+  before_script:
+    - apk add --no-cache python3 py3-pip
+    - pip install awscli
+    - aws --version
+    - echo "Logging in to Amazon ECR..."
+    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+  script:
+    - echo "Building Docker image..."
+    - docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
+    - docker tag $ECR_REPOSITORY:$IMAGE_TAG $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
+    - echo "Pushing image to ECR..."
+    - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
   only:
     - main
 
