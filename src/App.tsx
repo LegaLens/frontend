@@ -91,22 +91,22 @@ function AppRoutes() {
 
   const handleLogin = () => {
     // Detect dev/local
-    // const isDev = window.location.hostname === "localhost";
+    const isDev = window.location.hostname === "localhost";
 
-    // if (isDev) {
-    //   // Create mock user for instant login
-    //   const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-    //   localStorage.setItem("legalens_user", JSON.stringify(mockUser));
+    if (isDev) {
+      // Create mock user for instant login
+      const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
+      localStorage.setItem("legalens_user", JSON.stringify(mockUser));
 
-    //   // Optional: if you want to persist empty contracts too
-    //   localStorage.setItem("legalens_contracts", JSON.stringify([]));
+      // Optional: if you want to persist empty contracts too
+      localStorage.setItem("legalens_contracts", JSON.stringify([]));
 
-    //   // Directly go to dashboard
-    //   window.location.href = "/dashboard";
-    // } else {
-    //   // Production login (Cognito)
+      // Directly go to dashboard
+      window.location.href = "/dashboard";
+    } else {
+      // Production login (Cognito)
     window.location.href = "https://api.legalens.org/account-service/login";
-    //}
+    }
   };
 
 
@@ -375,18 +375,6 @@ function AppRoutes() {
           element={<Home onGetStarted={handleSignup} onLogin={handleLogin} />}
         />
 
-        <Route
-          path="/callback"
-          element={
-            <AuthCallback
-              onLogin={(user: User) => {
-                setUser(user);
-                navigate("/dashboard", { replace: true });
-              }}
-            />
-          }
-        />
-
         {/* Protected */}
         <Route
           path="/dashboard"
@@ -432,34 +420,34 @@ function AppRoutes() {
   );
 }
 
-function AuthCallback({ onLogin }: { onLogin: (user: User) => void }) {
-  const navigate = useNavigate();
+// function AuthCallback({ onLogin }: { onLogin: (user: User) => void }) {
+//   const navigate = useNavigate();
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code") || params.get("id_token");
+//   useEffect(() => {
+//     const params = new URLSearchParams(window.location.search);
+//     const code = params.get("code") || params.get("id_token");
 
-    if (!code) {
-      navigate("/");
-      return;
-    }
+//     if (!code) {
+//       navigate("/");
+//       return;
+//     }
 
-    // Step: Exchange Cognito token/code for user info
-    fetch(`${BACKEND_BASE_URL}/account-service/verify_token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: code }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        localStorage.setItem("legalens_user", JSON.stringify(data.user));
-        onLogin(data.user);
-      })
-      .catch(() => {
-        navigate("/");
-      });
-  }, [navigate, onLogin]);
+//     // Step: Exchange Cognito token/code for user info
+//     fetch(`${BACKEND_BASE_URL}/account-service/verify_token`, {
+//       method: "POST",
+//       headers: { "Content-Type": "application/json" },
+//       body: JSON.stringify({ token: code }),
+//     })
+//       .then((res) => res.json())
+//       .then((data) => {
+//         localStorage.setItem("legalens_user", JSON.stringify(data.user));
+//         onLogin(data.user);
+//       })
+//       .catch(() => {
+//         navigate("/");
+//       });
+//   }, [navigate, onLogin]);
 
-  return <p>Authenticating...</p>;
-}
+//   return <p>Authenticating...</p>;
+// }
 
