@@ -89,24 +89,37 @@ function AppRoutes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // const handleLogin = () => {
+  //   // Detect dev/local
+  //   const isDev = window.location.hostname === "localhost";
+
+  //   if (isDev) {
+  //     // Create mock user for instant login
+  //     const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
+  //     localStorage.setItem("legalens_user", JSON.stringify(mockUser));
+
+  //     // Optional: if you want to persist empty contracts too
+  //     localStorage.setItem("legalens_contracts", JSON.stringify([]));
+
+  //     // Directly go to dashboard
+  //     window.location.href = "/dashboard";
+  //   } else {
+  //     // Production login (Cognito)
+  //   window.location.href = "https://api.legalens.org/account-service/login";
+  //   }
+  // };
+
+
   const handleLogin = () => {
-    // Detect dev/local
-    const isDev = window.location.hostname === "localhost";
+    // Create a mock user (for both local and production)
+    const mockUser = { id: "dev", email: "dev@legalens.org", name: "Demo User" };
 
-    if (isDev) {
-      // Create mock user for instant login
-      const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-      localStorage.setItem("legalens_user", JSON.stringify(mockUser));
+    // Persist user and empty contract list in localStorage
+    localStorage.setItem("legalens_user", JSON.stringify(mockUser));
+    localStorage.setItem("legalens_contracts", JSON.stringify([]));
 
-      // Optional: if you want to persist empty contracts too
-      localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-      // Directly go to dashboard
-      window.location.href = "/dashboard";
-    } else {
-      // Production login (Cognito)
-    window.location.href = "https://api.legalens.org/account-service/login";
-    }
+    // Go directly to dashboard
+    window.location.href = "/dashboard";
   };
 
 
