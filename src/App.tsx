@@ -78,7 +78,7 @@ function AppRoutes() {
       const currentPath = window.location.pathname;
 
       // Only redirect if the user is on a non-public page
-      if (!publicPaths.includes(currentPath)) {
+      if (publicPaths.includes(currentPath)) {
         navigate("/dashboard", { replace: true });
       }
     }
@@ -89,13 +89,29 @@ function AppRoutes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-
   const handleLogin = () => {
-    window.location.href = "https://api.legalens.org/account-service/account-service/login";
+    // Detect dev/local
+    // const isDev = window.location.hostname === "localhost";
+
+    // if (isDev) {
+    //   // Create mock user for instant login
+    //   const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
+    //   localStorage.setItem("legalens_user", JSON.stringify(mockUser));
+
+    //   // Optional: if you want to persist empty contracts too
+    //   localStorage.setItem("legalens_contracts", JSON.stringify([]));
+
+    //   // Directly go to dashboard
+    //   window.location.href = "/dashboard";
+    // } else {
+    //   // Production login (Cognito)
+    window.location.href = "https://api.legalens.org/account-service/login";
+    //}
   };
 
+
   const handleSignup = () => {
-    window.location.href = "https://api.legalens.org/account-service/account-service/signup";
+    window.location.href = "https://api.legalens.org/account-service/signup";
   };
 
   const handleLogout = () => {
@@ -115,48 +131,84 @@ function AppRoutes() {
 
   const handleUploadContract = async (file: File) => {
     const formData = new FormData();
-    formData.append('file', file);
-    formData.append('enable_ocr', 'true');
+    formData.append("file", file);
+    formData.append("enable_ocr", "true");
 
     try {
+      // Step 1: Upload contract
       const response = await fetch(`${UPLOAD_CONTRACT_API}/contract/upload`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'X-Cognito-User': user?.id || 'guest_user',
+          "X-Cognito-User": user?.id || "guest_user",
         },
         body: formData,
       });
 
+      const raw = await response.text();
       if (!response.ok) {
-        const error = await response.json();
-        console.error('Upload error response:', error);
-        throw new Error(error.message || 'Upload failed');
+        console.error("Upload error response:", raw);
+        let parsed;
+        try { parsed = JSON.parse(raw); } catch {}
+        throw new Error(parsed?.message || "Upload failed");
       }
 
-      const data = await response.json();
+      const data = JSON.parse(raw);
 
+      // Step 2: Save the uploaded contract in state
       const newContract: Contract = {
         id: data.extract_id || Date.now().toString(),
-        name: data.metadata.file_name,
-        uploadDate: data.created_at,
-        status: 'uploaded',
-        analyzed: data.metadata.analysed,
-        fileContent: data.content?.text || '',
+        name: data.metadata?.file_name || file.name,
+        uploadDate: data.created_at || new Date().toISOString(),
+        status: "uploaded",
+        analyzed: false,
       };
 
       setContracts(prev => {
         const updated = [...prev, newContract];
-        localStorage.setItem('legalens_contracts', JSON.stringify(updated));
+        localStorage.setItem("legalens_contracts", JSON.stringify(updated));
         return updated;
       });
 
-      console.log('✅ Upload successful:', data);
+      // Step 3: Kick off analysis immediately
+      const analysisResp = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_analysis/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          extract_id: newContract.id,
+          analysis_type: "summary",
+        }),
+      });
+
+      const analysisRaw = await analysisResp.text();
+      if (!analysisResp.ok) {
+        console.error("Analysis failed:", analysisRaw);
+        throw new Error("Analysis request failed");
+      }
+
+      const analysisData = JSON.parse(analysisRaw);
+
+      // Step 4: Update contract with results
+      setContracts(prev => {
+        const updated = prev.map(c =>
+          c.id === newContract.id
+            ? {
+                ...c,
+                status: "completed" as const,
+                analyzed: true,
+                summary: analysisData.result,
+              }
+            : c
+        );
+        localStorage.setItem("legalens_contracts", JSON.stringify(updated));
+        return updated;
+      });
+
+      console.log("✅ Upload + Analysis complete");
     } catch (err: any) {
-      console.error('❌ Upload failed:', err);
+      console.error("❌ Upload/analysis failed:", err);
       alert(`Upload failed: ${err.message}`);
     }
   };
-
 
   const handleAnalyzeContract = async (contractId: string) => {
     // Step 1: mark the contract as processing
@@ -323,6 +375,18 @@ function AppRoutes() {
           element={<Home onGetStarted={handleSignup} onLogin={handleLogin} />}
         />
 
+        <Route
+          path="/callback"
+          element={
+            <AuthCallback
+              onLogin={(user: User) => {
+                setUser(user);
+                navigate("/dashboard", { replace: true });
+              }}
+            />
+          }
+        />
+
         {/* Protected */}
         <Route
           path="/dashboard"
@@ -367,3 +431,35 @@ function AppRoutes() {
     </div>
   );
 }
+
+function AuthCallback({ onLogin }: { onLogin: (user: User) => void }) {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code") || params.get("id_token");
+
+    if (!code) {
+      navigate("/");
+      return;
+    }
+
+    // Step: Exchange Cognito token/code for user info
+    fetch(`${BACKEND_BASE_URL}/account-service/verify_token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: code }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        localStorage.setItem("legalens_user", JSON.stringify(data.user));
+        onLogin(data.user);
+      })
+      .catch(() => {
+        navigate("/");
+      });
+  }, [navigate, onLogin]);
+
+  return <p>Authenticating...</p>;
+}
+
