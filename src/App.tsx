@@ -67,60 +67,85 @@ function AppRoutes() {
 
   const navigate = useNavigate();
 
+  // useEffect(() => {
+  //   const storedUser = localStorage.getItem('legalens_user');
+  //   const storedContracts = localStorage.getItem('legalens_contracts');
+
+  //   if (storedUser) {
+  //     setUser(JSON.parse(storedUser));
+
+  //     const publicPaths = ["/", "/login", "/signup"];
+  //     const currentPath = window.location.pathname;
+
+  //     // Only redirect if the user is on a non-public page
+  //     if (publicPaths.includes(currentPath)) {
+  //       navigate("/dashboard", { replace: true });
+  //     }
+  //   }
+
+  //   if (storedContracts) {
+  //     setContracts(JSON.parse(storedContracts));
+  //   }
+  //   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // }, []);
+
   useEffect(() => {
     const storedUser = localStorage.getItem('legalens_user');
-    const storedContracts = localStorage.getItem('legalens_contracts');
-
     if (storedUser) {
       setUser(JSON.parse(storedUser));
-
-      const publicPaths = ["/", "/login", "/signup"];
-      const currentPath = window.location.pathname;
-
-      // Only redirect if the user is on a non-public page
-      if (publicPaths.includes(currentPath)) {
-        navigate("/dashboard", { replace: true });
-      }
+      return;
     }
 
-    if (storedContracts) {
-      setContracts(JSON.parse(storedContracts));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // 🔍 No stored user — ask backend who we are
+    fetch(`${BACKEND_BASE_URL}/account-service/session`, {
+      credentials: "include", // sends JSESSIONID
+    })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data?.user) {
+          setUser(data.user);
+          localStorage.setItem('legalens_user', JSON.stringify(data.user));
+          navigate("/dashboard");
+        } else {
+          navigate("/login");
+        }
+      })
+      .catch(() => navigate("/login"));
   }, []);
-
-  // const handleLogin = () => {
-  //   // Detect dev/local
-  //   const isDev = window.location.hostname === "localhost";
-
-  //   if (isDev) {
-  //     // Create mock user for instant login
-  //     const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-  //     localStorage.setItem("legalens_user", JSON.stringify(mockUser));
-
-  //     // Optional: if you want to persist empty contracts too
-  //     localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-  //     // Directly go to dashboard
-  //     window.location.href = "/dashboard";
-  //   } else {
-  //     // Production login (Cognito)
-  //   window.location.href = "https://api.legalens.org/account-service/login";
-  //   }
-  // };
 
 
   const handleLogin = () => {
-    // Create a mock user (for both local and production)
-    const mockUser = { id: "dev", email: "dev@legalens.org", name: "Demo User" };
+    // Detect dev/local
+    const isDev = window.location.hostname === "localhost";
 
-    // Persist user and empty contract list in localStorage
-    localStorage.setItem("legalens_user", JSON.stringify(mockUser));
-    localStorage.setItem("legalens_contracts", JSON.stringify([]));
+    if (isDev) {
+      // Create mock user for instant login
+      const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
+      localStorage.setItem("legalens_user", JSON.stringify(mockUser));
 
-    // Go directly to dashboard
-    window.location.href = "/dashboard";
+      // Optional: if you want to persist empty contracts too
+      localStorage.setItem("legalens_contracts", JSON.stringify([]));
+
+      // Directly go to dashboard
+      window.location.href = "/dashboard";
+    } else {
+      // Production login (Cognito)
+    window.location.href = "https://api.legalens.org/account-service/login";
+    }
   };
+
+
+  // const handleLogin = () => {
+  //   // Create a mock user (for both local and production)
+  //   const mockUser = { id: "dev", email: "dev@legalens.org", name: "Demo User" };
+
+  //   // Persist user and empty contract list in localStorage
+  //   localStorage.setItem("legalens_user", JSON.stringify(mockUser));
+  //   localStorage.setItem("legalens_contracts", JSON.stringify([]));
+
+  //   // Go directly to dashboard
+  //   window.location.href = "/dashboard";
+  // };
 
 
   const handleSignup = () => {
