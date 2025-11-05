@@ -11,9 +11,7 @@ cache:
 
 variables:
   BUILD_DIR: build
-  # Customize these for your AWS setup
-  AWS_DEFAULT_REGION: us-east-1
-  ECR_REPOSITORY: cs302-frontend
+  ECR_REPOSITORY: legalens/frontend
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
 
 before_script:
@@ -39,25 +37,22 @@ release:
     DOCKER_HOST: tcp://docker:2375/
     DOCKER_DRIVER: overlay2
   before_script:
-    - apk add --no-cache python3 py3-pip
-    - pip install awscli
+    - apk add --no-cache python3 py3-pip aws-cli
     - aws --version
     - echo "Logging in to Amazon ECR..."
-    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+    - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
   script:
     - echo "Building Docker image..."
     - docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
-    - docker tag $ECR_REPOSITORY:$IMAGE_TAG $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
+    - docker tag $ECR_REPOSITORY:$IMAGE_TAG $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
     - echo "Pushing image to ECR..."
-    - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
+    - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:$IMAGE_TAG
   only:
     - main
 
 deploy:
   stage: deploy
-  image: python:3.11
-  before_script:
-    - pip install awscli
+  image: amazon/aws-cli:2.17.0
   script:
     - aws s3 sync $BUILD_DIR/ s3://$S3_BUCKET_NAME --delete
   only:
