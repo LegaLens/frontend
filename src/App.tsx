@@ -1,20 +1,21 @@
-import { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useNavigate, Navigate } from 'react-router-dom';
-import { Home } from './components/Home';
-import { SignUp } from './components/SignUp';
-import { Login } from './components/Login';
-import { Dashboard } from './components/Dashboard';
-import { ContractAnalysis } from './components/ContractAnalysis';
-import { Toaster } from './components/ui/sonner';
+import { useState, useEffect } from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  useNavigate,
+  Navigate,
+} from "react-router-dom";
+import { Home } from "./components/Home";
+import { SignUp } from "./components/SignUp";
+import { Login } from "./components/Login";
+import { Dashboard } from "./components/Dashboard";
+import { ContractAnalysis } from "./components/ContractAnalysis";
+import { Toaster } from "./components/ui/sonner";
 
-export const BACKEND_BASE_URL =
-  window.location.hostname === "legalens.org"
-    ? "https://api.legalens.org"
-    : "http://localhost:8080";
+export const BACKEND_BASE_URL = "https://api.legalens.org";
 
 export const UPLOAD_CONTRACT_API = "https://api.legalens.org/upload-contract";
-
-
 
 export type User = { id: string; email: string; name: string };
 
@@ -22,7 +23,7 @@ export type Contract = {
   id: string;
   name: string;
   uploadDate: string;
-  status: 'uploaded' | 'processing' | 'completed' | 'failed';
+  status: "uploaded" | "processing" | "completed" | "failed";
   analyzed?: boolean;
   fileContent?: string;
   summary?: {
@@ -36,9 +37,9 @@ export type Contract = {
   };
   hasReview?: boolean;
   riskAssessment?: {
-    overallRisk: 'low' | 'medium' | 'high';
+    overallRisk: "low" | "medium" | "high";
     issues: Array<{
-      severity: 'low' | 'medium' | 'high';
+      severity: "low" | "medium" | "high";
       clause: string;
       issue: string;
       suggestion: string;
@@ -63,7 +64,9 @@ export default function App() {
 function AppRoutes() {
   const [user, setUser] = useState<User | null>(null);
   const [contracts, setContracts] = useState<Contract[]>([]);
-  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+  const [selectedContract, setSelectedContract] = useState<Contract | null>(
+    null
+  );
 
   const navigate = useNavigate();
 
@@ -90,7 +93,7 @@ function AppRoutes() {
   // }, []);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('legalens_user');
+    const storedUser = localStorage.getItem("legalens_user");
     if (storedUser) {
       setUser(JSON.parse(storedUser));
       return;
@@ -100,11 +103,11 @@ function AppRoutes() {
     fetch(`${BACKEND_BASE_URL}/account-service/session`, {
       credentials: "include", // sends JSESSIONID
     })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
         if (data?.user) {
           setUser(data.user);
-          localStorage.setItem('legalens_user', JSON.stringify(data.user));
+          localStorage.setItem("legalens_user", JSON.stringify(data.user));
           navigate("/dashboard");
         } else {
           navigate("/login");
@@ -112,7 +115,6 @@ function AppRoutes() {
       })
       .catch(() => navigate("/login"));
   }, []);
-
 
   const handleLogin = () => {
     // Detect dev/local
@@ -130,10 +132,9 @@ function AppRoutes() {
       window.location.href = "/dashboard";
     } else {
       // Production login (Cognito)
-    window.location.href = "https://api.legalens.org/account-service/login";
+      window.location.href = "https://api.legalens.org/account-service/login";
     }
   };
-
 
   // const handleLogin = () => {
   //   // Create a mock user (for both local and production)
@@ -147,7 +148,6 @@ function AppRoutes() {
   //   window.location.href = "/dashboard";
   // };
 
-
   const handleSignup = () => {
     window.location.href = "https://api.legalens.org/account-service/signup";
   };
@@ -155,16 +155,16 @@ function AppRoutes() {
   const handleLogout = () => {
     setUser(null);
     setContracts([]);
-    localStorage.removeItem('legalens_user');
-    localStorage.removeItem('legalens_contracts');
-    navigate('/');
+    localStorage.removeItem("legalens_user");
+    localStorage.removeItem("legalens_contracts");
+    navigate("/");
   };
 
   const handleUpdateProfile = (name: string, email: string) => {
     if (!user) return;
     const updatedUser = { ...user, name, email };
     setUser(updatedUser);
-    localStorage.setItem('legalens_user', JSON.stringify(updatedUser));
+    localStorage.setItem("legalens_user", JSON.stringify(updatedUser));
   };
 
   const handleUploadContract = async (file: File) => {
@@ -186,7 +186,9 @@ function AppRoutes() {
       if (!response.ok) {
         console.error("Upload error response:", raw);
         let parsed;
-        try { parsed = JSON.parse(raw); } catch {}
+        try {
+          parsed = JSON.parse(raw);
+        } catch {}
         throw new Error(parsed?.message || "Upload failed");
       }
 
@@ -201,21 +203,24 @@ function AppRoutes() {
         analyzed: false,
       };
 
-      setContracts(prev => {
+      setContracts((prev) => {
         const updated = [...prev, newContract];
         localStorage.setItem("legalens_contracts", JSON.stringify(updated));
         return updated;
       });
 
       // Step 3: Kick off analysis immediately
-      const analysisResp = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_analysis/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          extract_id: newContract.id,
-          analysis_type: "summary",
-        }),
-      });
+      const analysisResp = await fetch(
+        `${BACKEND_BASE_URL}/contract-analysis/get_analysis/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            extract_id: newContract.id,
+            analysis_type: "summary",
+          }),
+        }
+      );
 
       const analysisRaw = await analysisResp.text();
       if (!analysisResp.ok) {
@@ -226,8 +231,8 @@ function AppRoutes() {
       const analysisData = JSON.parse(analysisRaw);
 
       // Step 4: Update contract with results
-      setContracts(prev => {
-        const updated = prev.map(c =>
+      setContracts((prev) => {
+        const updated = prev.map((c) =>
           c.id === newContract.id
             ? {
                 ...c,
@@ -250,8 +255,8 @@ function AppRoutes() {
 
   const handleAnalyzeContract = async (contractId: string) => {
     // Step 1: mark the contract as processing
-    setContracts(prev => {
-      const updated = prev.map(c =>
+    setContracts((prev) => {
+      const updated = prev.map((c) =>
         c.id === contractId ? { ...c, status: "processing" as const } : c
       );
       localStorage.setItem("legalens_contracts", JSON.stringify(updated));
@@ -260,14 +265,17 @@ function AppRoutes() {
 
     try {
       // Step 2: call your Django API
-      const response = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_analysis/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          extract_id: contractId,
-          analysis_type: "summary",
-        }),
-      });
+      const response = await fetch(
+        `${BACKEND_BASE_URL}/contract-analysis/get_analysis/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            extract_id: contractId,
+            analysis_type: "summary",
+          }),
+        }
+      );
 
       if (!response.ok) {
         const error = await response.json();
@@ -278,8 +286,8 @@ function AppRoutes() {
       const data = await response.json();
 
       // Step 3: update the contract with the backend result
-      setContracts(prev => {
-        const updated = prev.map(c =>
+      setContracts((prev) => {
+        const updated = prev.map((c) =>
           c.id === contractId
             ? {
                 ...c,
@@ -294,8 +302,8 @@ function AppRoutes() {
       });
     } catch (err: any) {
       console.error("Error during contract analysis:", err);
-      setContracts(prev => {
-        const updated = prev.map(c =>
+      setContracts((prev) => {
+        const updated = prev.map((c) =>
           c.id === contractId ? { ...c, status: "failed" as const } : c
         );
         localStorage.setItem("legalens_contracts", JSON.stringify(updated));
@@ -305,29 +313,35 @@ function AppRoutes() {
     }
   };
 
-
   const handleUnlockReview = (contractId: string) => {
     const updatedContract = { hasReview: true };
-    setContracts(prev => {
-      const updated = prev.map(c => (c.id === contractId ? { ...c, ...updatedContract } : c));
-      localStorage.setItem('legalens_contracts', JSON.stringify(updated));
+    setContracts((prev) => {
+      const updated = prev.map((c) =>
+        c.id === contractId ? { ...c, ...updatedContract } : c
+      );
+      localStorage.setItem("legalens_contracts", JSON.stringify(updated));
       return updated;
     });
     if (selectedContract?.id === contractId) {
-      setSelectedContract(prev => (prev ? { ...prev, ...updatedContract } : null));
+      setSelectedContract((prev) =>
+        prev ? { ...prev, ...updatedContract } : null
+      );
     }
   };
 
   const handleGenerateReview = async (contractId: string) => {
     try {
-      const response = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_analysis/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          extract_id: contractId,
-          analysis_type: "review",
-        }),
-      });
+      const response = await fetch(
+        `${BACKEND_BASE_URL}/contract-analysis/get_analysis/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            extract_id: contractId,
+            analysis_type: "review",
+          }),
+        }
+      );
 
       if (!response.ok) {
         const err = await response.json();
@@ -336,8 +350,8 @@ function AppRoutes() {
 
       const data = await response.json();
 
-      setContracts(prev => {
-        const updated = prev.map(c =>
+      setContracts((prev) => {
+        const updated = prev.map((c) =>
           c.id === contractId
             ? { ...c, hasReview: true, riskAssessment: data.result }
             : c
@@ -356,16 +370,22 @@ function AppRoutes() {
     navigate(`/analysis/${contract.id}`);
   };
 
-  const handleUnlockComparison = async (contractId1: string, contractId2: string) => {
+  const handleUnlockComparison = async (
+    contractId1: string,
+    contractId2: string
+  ) => {
     try {
-      const response = await fetch(`${BACKEND_BASE_URL}/contract-analysis/get_comparison/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          extract_1_id: contractId1,
-          extract_2_id: contractId2,
-        }),
-      });
+      const response = await fetch(
+        `${BACKEND_BASE_URL}/contract-analysis/get_comparison/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            extract_1_id: contractId1,
+            extract_2_id: contractId2,
+          }),
+        }
+      );
 
       if (!response.ok) {
         const err = await response.json();
@@ -374,20 +394,26 @@ function AppRoutes() {
 
       const data = await response.json();
 
-      setContracts(prev => {
-        const updated = prev.map(c => {
+      setContracts((prev) => {
+        const updated = prev.map((c) => {
           if (c.id === contractId1) {
             return {
               ...c,
               comparedWith: [...(c.comparedWith || []), contractId2],
-              comparisons: { ...(c.comparisons || {}), [contractId2]: data.result },
+              comparisons: {
+                ...(c.comparisons || {}),
+                [contractId2]: data.result,
+              },
             };
           }
           if (c.id === contractId2) {
             return {
               ...c,
               comparedWith: [...(c.comparedWith || []), contractId1],
-              comparisons: { ...(c.comparisons || {}), [contractId1]: data.result },
+              comparisons: {
+                ...(c.comparisons || {}),
+                [contractId1]: data.result,
+              },
             };
           }
           return c;
@@ -400,7 +426,6 @@ function AppRoutes() {
       alert(`Comparison failed: ${err.message}`);
     }
   };
-
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -438,9 +463,12 @@ function AppRoutes() {
             user && selectedContract ? (
               <ContractAnalysis
                 contract={selectedContract}
-                contracts={contracts.filter(c => c.status === 'completed' && c.id !== selectedContract.id)}
+                contracts={contracts.filter(
+                  (c) =>
+                    c.status === "completed" && c.id !== selectedContract.id
+                )}
                 user={user}
-                onBack={() => navigate('/dashboard')}
+                onBack={() => navigate("/dashboard")}
                 onUnlockReview={handleUnlockReview}
                 onGenerateReview={handleGenerateReview}
                 onUnlockComparison={handleUnlockComparison}
@@ -488,4 +516,3 @@ function AppRoutes() {
 
 //   return <p>Authenticating...</p>;
 // }
-
