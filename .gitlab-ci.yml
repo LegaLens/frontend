@@ -49,5 +49,6 @@ deploy:
     - aws s3 sync $BUILD_DIR/ s3://$S3_BUCKET_NAME --delete --region $AWS_REGION
     - echo "Creating CloudFront invalidation..."
     - aws cloudfront create-invalidation --distribution-id $CLOUDFRONT_DISTRIBUTION_ID --paths "/*"
+  when: manual
   only:
     - main
