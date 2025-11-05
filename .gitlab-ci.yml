@@ -26,12 +26,17 @@ build:
       - $BUILD_DIR/
       - Dockerfile
       - .dockerignore
+    expire_in: 1 hour
   only:
     - main
 
 deploy:
   stage: deploy
   image: amazon/aws-cli:2.17.0
+  dependencies:
+    - build
+  before_script:
+    - echo "Skipping npm install for deploy stage"
   script:
     - aws s3 sync $BUILD_DIR/ s3://$S3_BUCKET_NAME --delete
   only:
