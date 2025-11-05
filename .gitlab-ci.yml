@@ -32,8 +32,9 @@ build:
 
 deploy:
   stage: deploy
-  image: amazon/aws-cli:2.17.0
-  entrypoint: [""]
+  image: 
+    name: amazon/aws-cli:2.17.0
+    entrypoint: [""]
   dependencies:
     - build
   before_script:
