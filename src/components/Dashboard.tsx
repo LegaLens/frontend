@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useRef, useEffect } from "react";
 import {
   FileText,
   Upload,
@@ -10,10 +10,9 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { toast } from "sonner";
 import type { User, Contract } from "../App";
 import { ScaleIcon } from "./ScaleIcon";
-import { useAuth } from "../store";
+import { useAuth, useDashboard } from "../store";
 import {
   Dialog,
   DialogContent,
@@ -43,67 +42,29 @@ export function Dashboard({
   onViewAnalysis,
 }: DashboardProps) {
   const { user } = useAuth();
-  const [dragActive, setDragActive] = useState(false);
-  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
-  const [editName, setEditName] = useState(user?.name || "");
-  const [editEmail, setEditEmail] = useState(user?.email || "");
+  const {
+    dragActive,
+    profileDialogOpen,
+    editName,
+    editEmail,
+    setProfileDialogOpen,
+    setEditName,
+    setEditEmail,
+    handleDrag,
+    handleDrop,
+    handleChange,
+    handleSaveProfile,
+  } = useDashboard();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFile(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    if (e.target.files && e.target.files[0]) {
-      handleFile(e.target.files[0]);
-    }
-  };
-
-  const handleFile = (file: File) => {
-    if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
-      onUploadContract(file);
-      toast.success(
-        'Contract uploaded successfully! Click "Analyze Contract" to start analysis.'
-      );
-    } else {
-      toast.error("Please upload a PDF file");
-    }
-  };
+  useEffect(() => {
+    setEditName(user?.name || "");
+    setEditEmail(user?.email || "");
+  }, [user, setEditName, setEditEmail]);
 
   const completedContracts = contracts.filter(
     (c) => c.status === "completed" && c.analyzed
   );
-
-  const handleSaveProfile = () => {
-    if (!editName.trim() || !editEmail.trim()) {
-      toast.error("Please fill in all fields");
-      return;
-    }
-    if (!editEmail.includes("@")) {
-      toast.error("Please enter a valid email");
-      return;
-    }
-    onUpdateProfile(editName.trim(), editEmail.trim());
-    setProfileDialogOpen(false);
-    toast.success("Profile updated successfully!");
-  };
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -178,7 +139,7 @@ export function Dashboard({
                     Cancel
                   </Button>
                   <Button
-                    onClick={handleSaveProfile}
+                    onClick={() => handleSaveProfile(onUpdateProfile)}
                     className="bg-teal-600 hover:bg-teal-700"
                   >
                     Save Changes
@@ -206,7 +167,7 @@ export function Dashboard({
             onDragEnter={handleDrag}
             onDragLeave={handleDrag}
             onDragOver={handleDrag}
-            onDrop={handleDrop}
+            onDrop={(e) => handleDrop(e, onUploadContract)}
           >
             <div className="h-16 w-16 bg-gradient-to-br from-teal-500 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-teal-200">
               <Upload className="h-8 w-8 text-white" strokeWidth={2.5} />
@@ -228,7 +189,7 @@ export function Dashboard({
               type="file"
               className="hidden"
               accept=".pdf"
-              onChange={handleChange}
+              onChange={(e) => handleChange(e, onUploadContract)}
             />
             <p className="text-xs text-stone-500 mt-4">
               Get a free AI-powered summary • PDF files only
@@ -422,7 +383,7 @@ export function Dashboard({
                     onClick={() => {
                       if (contract.status === "uploaded") {
                         onAnalyzeContract(contract.id);
-                        toast.success("Starting analysis...");
+                        // Note: toast is now handled in the store if needed
                       } else if (contract.status === "completed") {
                         onViewAnalysis(contract);
                       }

@@ -4,15 +4,16 @@ import {
   Routes,
   Route,
   useNavigate,
+  useLocation,
   Navigate,
 } from "react-router-dom";
 import { Home } from "./components/Home";
-import { SignUp } from "./components/SignUp";
-import { Login } from "./components/Login";
 import { Dashboard } from "./components/Dashboard";
 import { ContractAnalysis } from "./components/ContractAnalysis";
+import { BasicLogin } from "./components/BasicLogin";
 import { Toaster } from "./components/ui/sonner";
 import { useAuth } from "./store";
+import { User } from "./store/slices/authSlice";
 
 // Constants from environment variables
 export const BACKEND_BASE_URL =
@@ -22,7 +23,7 @@ export const UPLOAD_CONTRACT_API =
   "https://api.legalens.org/upload-contract";
 
 // Types
-export type { User } from "./store/slices/authSlice";
+export type { User };
 
 export type Contract = {
   id: string;
@@ -68,106 +69,28 @@ export default function App() {
 // App Routes Component
 function AppRoutes() {
   // State management
-  const { user, login, logout, updateProfile } = useAuth();
+  const {
+    user,
+    handleLogin,
+    handleLogout,
+    handleUpdateProfile,
+    handleLoginWithNavigate,
+    initializeAuth,
+  } = useAuth();
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(
     null
   );
 
   const navigate = useNavigate();
-
-  // useEffect(() => {
-  //   const storedUser = localStorage.getItem('legalens_user');
-  //   const storedContracts = localStorage.getItem('legalens_contracts');
-
-  //   if (storedUser) {
-  //     setUser(JSON.parse(storedUser));
-
-  //     const publicPaths = ["/", "/login", "/signup"];
-  //     const currentPath = window.location.pathname;
-
-  //     // Only redirect if the user is on a non-public page
-  //     if (publicPaths.includes(currentPath)) {
-  //       navigate("/dashboard", { replace: true });
-  //     }
-  //   }
-
-  //   if (storedContracts) {
-  //     setContracts(JSON.parse(storedContracts));
-  //   }
-  //   // eslint-disable-next-line react-hooks/exhaustive-deps
-  // }, []);
+  const location = useLocation();
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("legalens_user");
-    if (storedUser) {
-      login(JSON.parse(storedUser));
-      return;
-    }
-
-    // 🔍 No stored user — ask backend who we are
-    fetch(`${BACKEND_BASE_URL}/account-service/session`, {
-      credentials: "include", // sends JSESSIONID
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.user) {
-          login(data.user);
-          navigate("/dashboard");
-        } else {
-          navigate("/login");
-        }
-      })
-      .catch(() => navigate("/login"));
-  }, [login, navigate]);
-
-  const handleLogin = () => {
-    // Detect dev/local
-    const isDev = window.location.hostname === "localhost";
-
-    if (isDev) {
-      // Create mock user for instant login
-      const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-      login(mockUser);
-
-      // Optional: if you want to persist empty contracts too
-      localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-      // Directly go to dashboard
-      window.location.href = "/dashboard";
-    } else {
-      // Production login (Cognito)
-      window.location.href = "https://api.legalens.org/account-service/login";
-    }
-  };
-
-  // const handleLogin = () => {
-  //   // Create a mock user (for both local and production)
-  //   const mockUser = { id: "dev", email: "dev@legalens.org", name: "Demo User" };
-
-  //   // Persist user and empty contract list in localStorage
-  //   localStorage.setItem("legalens_user", JSON.stringify(mockUser));
-  //   localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-  //   // Go directly to dashboard
-  //   window.location.href = "/dashboard";
-  // };
-
-  const handleSignup = () => {
-    window.location.href = "https://api.legalens.org/account-service/signup";
-  };
-
-  const handleLogout = () => {
-    logout();
-    setContracts([]);
-    localStorage.removeItem("legalens_contracts");
-    navigate("/");
-  };
-
-  const handleUpdateProfile = (name: string, email: string) => {
-    if (!user) return;
-    updateProfile(name, email);
-  };
+    const init = async () => {
+      await initializeAuth(navigate);
+    };
+    init();
+  }, [initializeAuth, navigate]);
 
   const handleUploadContract = async (file: File) => {
     const formData = new FormData();
@@ -437,7 +360,18 @@ function AppRoutes() {
         {/* Public */}
         <Route
           path="/"
-          element={<Home onGetStarted={handleSignup} onLogin={handleLogin} />}
+          element={
+            <Home
+              onGetStarted={() => handleLoginWithNavigate(navigate)}
+              onLogin={() => handleLoginWithNavigate(navigate)}
+              isBasicAuth={(import.meta as any).env?.VITE_AUTH_MODE === "basic"}
+            />
+          }
+        />
+        <Route path="/login" element={<BasicLogin />} />
+        <Route
+          path="/auth/callback"
+          element={<AuthCallback onLogin={handleLogin} />}
         />
 
         {/* Protected */}
@@ -447,14 +381,14 @@ function AppRoutes() {
             user ? (
               <Dashboard
                 contracts={contracts}
-                onLogout={handleLogout}
+                onLogout={() => handleLogout(setContracts, navigate)}
                 onUpdateProfile={handleUpdateProfile}
                 onUploadContract={handleUploadContract}
                 onAnalyzeContract={handleAnalyzeContract}
                 onViewAnalysis={handleViewAnalysis}
               />
             ) : (
-              <Navigate to="/login" replace />
+              <Navigate to="/" replace />
             )
           }
         />
@@ -474,7 +408,7 @@ function AppRoutes() {
                 onUnlockComparison={handleUnlockComparison}
               />
             ) : (
-              <Navigate to="/dashboard" replace />
+              <Navigate to="/" replace />
             )
           }
         />
@@ -486,33 +420,34 @@ function AppRoutes() {
   );
 }
 
-// function AuthCallback({ onLogin }: { onLogin: (user: User) => void }) {
-//   const navigate = useNavigate();
+function AuthCallback({ onLogin }: { onLogin: (user: User) => void }) {
+  const navigate = useNavigate();
 
-//   useEffect(() => {
-//     const params = new URLSearchParams(window.location.search);
-//     const code = params.get("code") || params.get("id_token");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code") || params.get("id_token");
 
-//     if (!code) {
-//       navigate("/");
-//       return;
-//     }
+    if (!code) {
+      navigate("/");
+      return;
+    }
 
-//     // Step: Exchange Cognito token/code for user info
-//     fetch(`${BACKEND_BASE_URL}/account-service/verify_token`, {
-//       method: "POST",
-//       headers: { "Content-Type": "application/json" },
-//       body: JSON.stringify({ token: code }),
-//     })
-//       .then((res) => res.json())
-//       .then((data) => {
-//         localStorage.setItem("legalens_user", JSON.stringify(data.user));
-//         onLogin(data.user);
-//       })
-//       .catch(() => {
-//         navigate("/");
-//       });
-//   }, [navigate, onLogin]);
+    // Step: Exchange Cognito token/code for user info
+    fetch(`${BACKEND_BASE_URL}/account-service/verify_token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: code }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        localStorage.setItem("legalens_user", JSON.stringify(data.user));
+        onLogin(data.user);
+        navigate("/dashboard");
+      })
+      .catch(() => {
+        navigate("/");
+      });
+  }, [navigate, onLogin]);
 
-//   return <p>Authenticating...</p>;
-// }
+  return <p>Authenticating...</p>;
+}
