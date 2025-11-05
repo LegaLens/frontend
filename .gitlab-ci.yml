@@ -25,6 +25,8 @@ build:
   artifacts:
     paths:
       - $BUILD_DIR/
+      - Dockerfile
+      - .dockerignore
   only:
     - main
 
