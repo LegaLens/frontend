@@ -35,6 +35,8 @@ release:
   image: docker:27.0.3
   services:
     - docker:dind
+  dependencies:
+    - build
   variables:
     DOCKER_HOST: tcp://docker:2375/
     DOCKER_DRIVER: overlay2
