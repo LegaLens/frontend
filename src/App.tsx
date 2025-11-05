@@ -12,12 +12,17 @@ import { Login } from "./components/Login";
 import { Dashboard } from "./components/Dashboard";
 import { ContractAnalysis } from "./components/ContractAnalysis";
 import { Toaster } from "./components/ui/sonner";
+import { useAuth } from "./store";
 
-export const BACKEND_BASE_URL = "https://api.legalens.org";
+// Constants from environment variables
+export const BACKEND_BASE_URL =
+  import.meta.env.VITE_BACKEND_BASE_URL || "https://api.legalens.org";
+export const UPLOAD_CONTRACT_API =
+  import.meta.env.VITE_UPLOAD_CONTRACT_API ||
+  "https://api.legalens.org/upload-contract";
 
-export const UPLOAD_CONTRACT_API = "https://api.legalens.org/upload-contract";
-
-export type User = { id: string; email: string; name: string };
+// Types
+export type { User } from "./store/slices/authSlice";
 
 export type Contract = {
   id: string;
@@ -51,8 +56,8 @@ export type Contract = {
   };
 };
 
+// Main App Component
 export default function App() {
-  // Router lives here so main can stay unchanged
   return (
     <BrowserRouter>
       <AppRoutes />
@@ -60,9 +65,10 @@ export default function App() {
   );
 }
 
-// Everything below is your existing logic, now safely under the router
+// App Routes Component
 function AppRoutes() {
-  const [user, setUser] = useState<User | null>(null);
+  // State management
+  const { user, login, logout, updateProfile } = useAuth();
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(
     null
@@ -95,7 +101,7 @@ function AppRoutes() {
   useEffect(() => {
     const storedUser = localStorage.getItem("legalens_user");
     if (storedUser) {
-      setUser(JSON.parse(storedUser));
+      login(JSON.parse(storedUser));
       return;
     }
 
@@ -106,15 +112,14 @@ function AppRoutes() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.user) {
-          setUser(data.user);
-          localStorage.setItem("legalens_user", JSON.stringify(data.user));
+          login(data.user);
           navigate("/dashboard");
         } else {
           navigate("/login");
         }
       })
       .catch(() => navigate("/login"));
-  }, []);
+  }, [login, navigate]);
 
   const handleLogin = () => {
     // Detect dev/local
@@ -123,7 +128,7 @@ function AppRoutes() {
     if (isDev) {
       // Create mock user for instant login
       const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-      localStorage.setItem("legalens_user", JSON.stringify(mockUser));
+      login(mockUser);
 
       // Optional: if you want to persist empty contracts too
       localStorage.setItem("legalens_contracts", JSON.stringify([]));
@@ -153,18 +158,15 @@ function AppRoutes() {
   };
 
   const handleLogout = () => {
-    setUser(null);
+    logout();
     setContracts([]);
-    localStorage.removeItem("legalens_user");
     localStorage.removeItem("legalens_contracts");
     navigate("/");
   };
 
   const handleUpdateProfile = (name: string, email: string) => {
     if (!user) return;
-    const updatedUser = { ...user, name, email };
-    setUser(updatedUser);
-    localStorage.setItem("legalens_user", JSON.stringify(updatedUser));
+    updateProfile(name, email);
   };
 
   const handleUploadContract = async (file: File) => {
@@ -444,7 +446,6 @@ function AppRoutes() {
           element={
             user ? (
               <Dashboard
-                user={user}
                 contracts={contracts}
                 onLogout={handleLogout}
                 onUpdateProfile={handleUpdateProfile}
@@ -467,7 +468,6 @@ function AppRoutes() {
                   (c) =>
                     c.status === "completed" && c.id !== selectedContract.id
                 )}
-                user={user}
                 onBack={() => navigate("/dashboard")}
                 onUnlockReview={handleUnlockReview}
                 onGenerateReview={handleGenerateReview}
