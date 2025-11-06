@@ -56,6 +56,18 @@ function AppRoutes() {
 
   const navigate = useNavigate();
 
+  // Check for OAuth callback parameters on any route and redirect to /auth/callback
+  // This must run first to handle OAuth redirects from backend before auth initialization
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code") || params.get("id_token");
+    
+    // If we have OAuth callback parameters but we're not on /auth/callback, redirect there
+    if (code && window.location.pathname !== "/auth/callback") {
+      navigate(`/auth/callback?${window.location.search}`, { replace: true });
+    }
+  }, [navigate]);
+
   useEffect(() => {
     const init = async () => {
       await initializeAuth(navigate);
