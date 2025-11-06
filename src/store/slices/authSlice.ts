@@ -31,7 +31,6 @@ export interface AuthState {
     navigate: (path: string) => void
   ) => void;
   handleUpdateProfile: (name: string, email: string) => void;
-  handleBasicLogin: (email: string, password: string) => boolean;
   initializeAuth: (navigate: (path: string) => void) => Promise<void>;
 }
 

@@ -13,14 +13,9 @@ import { ScaleIcon } from "./ScaleIcon";
 type HomeProps = {
   onGetStarted: () => void;
   onLogin: () => void;
-  isBasicAuth?: boolean;
 };
 
-export function Home({
-  onGetStarted,
-  onLogin,
-  isBasicAuth = false,
-}: HomeProps) {
+export function Home({ onGetStarted, onLogin }: HomeProps) {
   return (
     <div className="min-h-screen">
       {/* Header */}
@@ -63,7 +58,7 @@ export function Home({
             </p>
             <div className="flex items-center justify-center gap-4">
               <Button size="lg" onClick={onGetStarted}>
-                {isBasicAuth ? "Login to Dashboard" : "Start Free Analysis"}
+                Start Free Analysis
               </Button>
               <Button size="lg" variant="outline">
                 <Play className="h-4 w-4 mr-2 fill-current" strokeWidth={2.5} />
@@ -71,9 +66,7 @@ export function Home({
               </Button>
             </div>
             <p className="text-sm text-slate-500 mt-4">
-              {isBasicAuth
-                ? "Use admin/admin to login"
-                : "3 free analyses included. No credit card required."}
+              3 free analyses included. No credit card required.
             </p>
           </div>
         </div>
@@ -412,12 +405,10 @@ export function Home({
                 className="bg-teal-600 hover:bg-teal-700 shadow-lg"
                 onClick={onGetStarted}
               >
-                {isBasicAuth ? "Login to Dashboard" : "Get Started Free"}
+                Get Started Free
               </Button>
               <p className="text-xs text-stone-500 mt-3">
-                {isBasicAuth
-                  ? "Use admin/admin credentials"
-                  : "No credit card required • Pay only when you need more"}
+                No credit card required • Pay only when you need more
               </p>
             </div>
           </div>
@@ -439,7 +430,7 @@ export function Home({
             className="bg-white text-teal-700 hover:bg-amber-50 shadow-lg"
             onClick={onGetStarted}
           >
-            {isBasicAuth ? "Login to Dashboard" : "Get Started Free"}
+            Get Started Free
           </Button>
         </div>
       </section>

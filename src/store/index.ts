@@ -40,7 +40,6 @@ export const useAuth = () => {
   const handleLogin = useAppStore((state) => state.handleLogin);
   const handleLogout = useAppStore((state) => state.handleLogout);
   const handleUpdateProfile = useAppStore((state) => state.handleUpdateProfile);
-  const handleBasicLogin = useAppStore((state) => state.handleBasicLogin);
   const handleLoginWithNavigate = useAppStore(
     (state) => state.handleLoginWithNavigate
   );
@@ -56,7 +55,6 @@ export const useAuth = () => {
     handleLogin,
     handleLogout,
     handleUpdateProfile,
-    handleBasicLogin,
     handleLoginWithNavigate,
     initializeAuth,
   };
