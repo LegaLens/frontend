@@ -4,7 +4,6 @@ import {
   Routes,
   Route,
   useNavigate,
-  useLocation,
   Navigate,
 } from "react-router-dom";
 import { Home } from "./components/Home";
@@ -15,7 +14,6 @@ import { useAuth, useContract } from "./store";
 import type { User } from "./store/slices/authSlice";
 import type { Contract } from "./store/slices/contractSlice";
 import { apiPost } from "./utils/apiClient";
-import { storeToken, storeUser } from "./utils/tokenStorage";
 
 // Types
 export type { User, Contract };
@@ -57,7 +55,6 @@ function AppRoutes() {
   } = useContract();
 
   const navigate = useNavigate();
-  const location = useLocation();
 
   useEffect(() => {
     const init = async () => {
@@ -104,7 +101,6 @@ function AppRoutes() {
               <Home
                 onGetStarted={() => handleLoginWithNavigate(navigate)}
                 onLogin={() => handleLoginWithNavigate(navigate)}
-                isBasicAuth={(import.meta as any).env?.VITE_AUTH_MODE === "basic"}
               />
             )
           }
@@ -162,45 +158,23 @@ function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => vo
   const [status, setStatus] = useState<string>("Checking authorization code...");
 
   useEffect(() => {
-    console.log("🔐 AuthCallback: Starting authentication");
-    console.log("Current URL:", window.location.href);
-    
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code") || params.get("id_token");
-    
-    console.log("Authorization code:", code ? `${code.substring(0, 20)}...` : "NOT FOUND");
 
     if (!code) {
-      console.error("❌ No authorization code found in URL");
-      setStatus("No authorization code found");
-      setTimeout(() => navigate("/"), 2000);
+      navigate("/");
       return;
     }
 
     setStatus("Exchanging token with backend...");
-    console.log("📡 Calling /account-service/verify_token");
 
     // Step: Exchange Cognito token/code for user info and token
     apiPost<{ user: User; token?: string }>("/account-service/verify_token", {
       token: code,
     })
       .then((response) => {
-        console.log("📥 Response from verify_token:", {
-          ok: response.ok,
-          status: response.status,
-          hasData: !!response.data,
-          hasUser: !!response.data?.user,
-          hasToken: !!response.data?.token,
-        });
-
         if (response.ok && response.data) {
           const { user, token } = response.data;
-          
-          console.log("✅ Authentication successful:", {
-            userId: user.id,
-            userEmail: user.email,
-            hasToken: !!token,
-          });
           
           setStatus("Login successful! Redirecting...");
           
@@ -208,16 +182,13 @@ function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => vo
           onLogin(user, token);
           
           // Redirect to dashboard
-          console.log("🔄 Redirecting to /dashboard");
           navigate("/dashboard");
         } else {
-          console.error("❌ Token verification failed:", response.error);
-          setStatus(`Authentication failed: ${response.error}`);
+          setStatus(`Authentication failed: ${response.error || "Unknown error"}`);
           setTimeout(() => navigate("/"), 3000);
         }
       })
       .catch((error) => {
-        console.error("❌ Token verification error:", error);
         setStatus(`Error: ${error.message || "Unknown error"}`);
         setTimeout(() => navigate("/"), 3000);
       });
@@ -228,7 +199,6 @@ function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => vo
       <div className="text-center max-w-md">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
         <p className="text-stone-600 mb-2">{status}</p>
-        <p className="text-xs text-stone-400">Check console (F12) for detailed logs</p>
       </div>
     </div>
   );
