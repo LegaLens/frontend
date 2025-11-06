@@ -45,11 +45,11 @@ export async function apiRequest<T = any>(
 
   const headers = createHeaders(options.headers);
 
-  // For requests with credentials (cookies), include credentials
+  // Always include credentials for session-based authentication
   const fetchOptions: RequestInit = {
     ...options,
     headers,
-    credentials: options.credentials || (getToken() ? "same-origin" : "include"),
+    credentials: "include", // Always send cookies for session-based auth
   };
 
   try {

@@ -112,24 +112,14 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
   initializeAuth: async (navigate) => {
     set({ isAuthLoading: true });
     
-    // Check if we have both user and token stored
+    // Check if we have user stored (session-based auth)
     const storedUser = getUser();
-    const storedToken = getToken();
 
-    if (storedUser && storedToken) {
-      // We have both, use them
-      get().login(storedUser, storedToken);
+    if (storedUser) {
+      // We have user info, assume session is still valid
+      // The session will be validated on API calls
+      get().login(storedUser);
       set({ isAuthLoading: false });
-      // User is logged in, let them proceed to wherever they were going
-      return;
-    }
-
-    // If we have user but no token, clear everything and require re-login
-    if (storedUser && !storedToken) {
-      console.warn("User found but no token - clearing auth");
-      clearAuth();
-      set({ isAuthLoading: false });
-      navigate("/");
       return;
     }
 
@@ -140,9 +130,8 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
       set({ isAuthLoading: false });
       navigate("/");
     } else {
-      // No stored credentials - user needs to login
+      // No stored user - session will be checked via API call
       set({ isAuthLoading: false });
-      // Don't navigate, let user stay on current page
     }
   },
 });

@@ -13,7 +13,7 @@ import { Toaster } from "./components/ui/sonner";
 import { useAuth, useContract } from "./store";
 import type { User } from "./store/slices/authSlice";
 import type { Contract } from "./store/slices/contractSlice";
-import { apiPost } from "./utils/apiClient";
+import { apiGet, apiPost } from "./utils/apiClient";
 
 // Types
 export type { User, Contract };
@@ -56,24 +56,29 @@ function AppRoutes() {
 
   const navigate = useNavigate();
 
-  // Check for OAuth callback parameters on any route and redirect to /auth/callback
-  // This must run first to handle OAuth redirects from backend before auth initialization
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code") || params.get("id_token");
-    
-    // If we have OAuth callback parameters but we're not on /auth/callback, redirect there
-    if (code && window.location.pathname !== "/auth/callback") {
-      navigate(`/auth/callback?${window.location.search}`, { replace: true });
-    }
-  }, [navigate]);
-
+  // Check for authenticated session on mount
   useEffect(() => {
     const init = async () => {
+      // First, try to get user from session (backend handles OAuth)
+      try {
+        console.log("[Auth] Checking for authenticated session...");
+        const response = await apiGet<User>("/account-service/user");
+        
+        if (response.ok && response.data) {
+          console.log("[Auth] Found authenticated session, user:", response.data.email);
+          // User is authenticated via session, store user info locally
+          login(response.data);
+          return;
+        }
+      } catch (error) {
+        console.log("[Auth] No authenticated session found");
+      }
+      
+      // Fall back to checking localStorage
       await initializeAuth(navigate);
     };
     init();
-  }, [initializeAuth, navigate]);
+  }, [initializeAuth, navigate, login]);
 
   // Load contracts from localStorage on mount
   useEffect(() => {
@@ -167,43 +172,35 @@ function AppRoutes() {
 
 function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => void }) {
   const navigate = useNavigate();
-  const [status, setStatus] = useState<string>("Checking authorization code...");
+  const [status, setStatus] = useState<string>("Checking authentication...");
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code") || params.get("id_token");
-
-    if (!code) {
-      navigate("/");
-      return;
-    }
-
-    setStatus("Exchanging token with backend...");
-
-    // Step: Exchange Cognito token/code for user info and token
-    apiPost<{ user: User; token?: string }>("/account-service/verify_token", {
-      token: code,
-    })
-      .then((response) => {
+    // Backend now handles OAuth callback directly and redirects to /dashboard
+    // This component is kept for backwards compatibility
+    // Check if user is authenticated via session
+    const checkAuth = async () => {
+      try {
+        console.log("[AuthCallback] Checking for authenticated session...");
+        const response = await apiGet<User>("/account-service/user");
+        
         if (response.ok && response.data) {
-          const { user, token } = response.data;
-          
+          console.log("[AuthCallback] Found authenticated session, user:", response.data.email);
           setStatus("Login successful! Redirecting...");
-          
-          // Update auth state (this also stores in localStorage)
-          onLogin(user, token);
-          
-          // Redirect to dashboard
-          navigate("/dashboard");
+          onLogin(response.data);
+          setTimeout(() => navigate("/dashboard", { replace: true }), 100);
         } else {
-          setStatus(`Authentication failed: ${response.error || "Unknown error"}`);
-          setTimeout(() => navigate("/"), 3000);
+          console.error("[AuthCallback] No authenticated session found");
+          setStatus("Authentication failed. Redirecting to login...");
+          setTimeout(() => navigate("/"), 2000);
         }
-      })
-      .catch((error) => {
-        setStatus(`Error: ${error.message || "Unknown error"}`);
-        setTimeout(() => navigate("/"), 3000);
-      });
+      } catch (error) {
+        console.error("[AuthCallback] Error checking authentication:", error);
+        setStatus("Authentication error. Redirecting to login...");
+        setTimeout(() => navigate("/"), 2000);
+      }
+    };
+
+    checkAuth();
   }, [navigate, onLogin]);
 
   return (
