@@ -269,7 +269,7 @@ export function ContractAnalysis({
                           Key Terms & Clauses
                         </h3>
                         <ul className="space-y-3">
-                          {contract.summary.keyTerms.map((term, index) => (
+                          {contract.summary.keyTerms?.map((term, index) => (
                             <li key={index} className="flex items-start gap-3">
                               <CheckCircle2
                                 className="h-5 w-5 text-teal-600 shrink-0 mt-0.5"
