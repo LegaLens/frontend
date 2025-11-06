@@ -19,7 +19,6 @@ export interface AuthState {
     navigate: (path: string) => void
   ) => void;
   handleUpdateProfile: (name: string, email: string) => void;
-  handleBasicLogin: (email: string, password: string) => boolean;
   initializeAuth: (navigate: (path: string) => void) => Promise<void>;
 }
 
@@ -43,31 +42,8 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     }
   },
   handleLogin: () => {
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
-
-    if (isBasicAuth) {
-      // Basic auth mode - redirect to login page
-      window.location.href = "/login";
-    } else {
-      // Detect dev/local for mock auth
-      const isDev = window.location.hostname === "localhost";
-
-      if (isDev) {
-        // Create mock user for instant login
-        const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-        get().login(mockUser);
-
-        // Optional: if you want to persist empty contracts too
-        localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-        // Directly go to dashboard
-        window.location.href = "/dashboard";
-      } else {
-        // Production login (Cognito)
-        window.location.href =
-          "https://api.legalens.org/account-service/userLogin";
-      }
-    }
+    // Use AWS Cognito for both localhost and production
+    window.location.href = "https://api.legalens.org/account-service/userLogin";
   },
   handleLogout: (setContracts, navigate) => {
     get().logout();
@@ -81,46 +57,8 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     get().updateProfile(name, email);
   },
   handleLoginWithNavigate: (navigate) => {
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
-
-    if (isBasicAuth) {
-      // Basic auth mode - use React Router navigation
-      navigate("/login");
-    } else {
-      // Detect dev/local for mock auth
-      const isDev = window.location.hostname === "localhost";
-
-      if (isDev) {
-        // Create mock user for instant login
-        const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-        get().login(mockUser);
-
-        // Optional: if you want to persist empty contracts too
-        localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-        // Directly go to dashboard
-        navigate("/dashboard");
-      } else {
-        // Production login (Cognito)
-        window.location.href =
-          "https://api.legalens.org/account-service/userLogin";
-      }
-    }
-  },
-  handleBasicLogin: (email, password) => {
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
-    if (!isBasicAuth) return false;
-
-    if (email === "admin" && password === "admin") {
-      const adminUser = {
-        id: "admin",
-        email: "admin@local",
-        name: "Admin User",
-      };
-      get().login(adminUser);
-      return true;
-    }
-    return false;
+    // Use AWS Cognito for both localhost and production
+    window.location.href = "https://api.legalens.org/account-service/userLogin";
   },
   initializeAuth: async (navigate) => {
     const storedUser = localStorage.getItem("legalens_user");
@@ -129,48 +67,26 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
       return;
     }
 
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
-
-    if (isBasicAuth) {
-      // Basic auth mode - stay on home page, user needs to login manually
-      navigate("/");
-    } else {
-      // Detect dev/local for mock auth
-      const isDev = window.location.hostname === "localhost";
-
-      if (isDev) {
-        // Create mock user for instant login
-        const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-        get().login(mockUser);
-
-        // Optional: if you want to persist empty contracts too
-        localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-        // Directly go to dashboard
+    // Check with backend for authenticated session (works for both localhost and production)
+    try {
+      const response = await fetch(
+        `${
+          (import.meta as any).env?.VITE_BACKEND_BASE_URL ||
+          "https://api.legalens.org"
+        }/account-service/session`,
+        {
+          credentials: "include", // sends JSESSIONID
+        }
+      );
+      const data = response.ok ? await response.json() : null;
+      if (data?.user) {
+        get().login(data.user);
         navigate("/dashboard");
       } else {
-        // 🔍 No stored user — ask backend who we are
-        try {
-          const response = await fetch(
-            `${
-              (import.meta as any).env?.VITE_BACKEND_BASE_URL ||
-              "https://api.legalens.org"
-            }/account-service/session`,
-            {
-              credentials: "include", // sends JSESSIONID
-            }
-          );
-          const data = response.ok ? await response.json() : null;
-          if (data?.user) {
-            get().login(data.user);
-            navigate("/dashboard");
-          } else {
-            navigate("/");
-          }
-        } catch {
-          navigate("/");
-        }
+        navigate("/");
       }
+    } catch {
+      navigate("/");
     }
   },
 });

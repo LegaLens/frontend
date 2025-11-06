@@ -10,7 +10,6 @@ import {
 import { Home } from "./components/Home";
 import { Dashboard } from "./components/Dashboard";
 import { ContractAnalysis } from "./components/ContractAnalysis";
-import { BasicLogin } from "./components/BasicLogin";
 import { Toaster } from "./components/ui/sonner";
 import { useAuth, useContract } from "./store";
 import type { User } from "./store/slices/authSlice";
@@ -87,11 +86,9 @@ function AppRoutes() {
             <Home
               onGetStarted={() => handleLoginWithNavigate(navigate)}
               onLogin={() => handleLoginWithNavigate(navigate)}
-              isBasicAuth={(import.meta as any).env?.VITE_AUTH_MODE === "basic"}
             />
           }
         />
-        <Route path="/login" element={<BasicLogin />} />
         <Route
           path="/auth/callback"
           element={<AuthCallback onLogin={handleLogin} />}
