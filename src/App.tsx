@@ -7,10 +7,7 @@ import { Dashboard } from './components/Dashboard';
 import { ContractAnalysis } from './components/ContractAnalysis';
 import { Toaster } from './components/ui/sonner';
 
-export const BACKEND_BASE_URL =
-  window.location.hostname === "legalens.org"
-    ? "https://api.legalens.org"
-    : "http://localhost:8080";
+export const BACKEND_BASE_URL = "https://api.legalens.org";
 
 export const UPLOAD_CONTRACT_API = "https://api.legalens.org/upload-contract";
 
@@ -90,28 +87,59 @@ function AppRoutes() {
   // }, []);
 
   useEffect(() => {
+    console.log("🔍 session bootstrap running on", window.location.hostname);
     const storedUser = localStorage.getItem('legalens_user');
     if (storedUser) {
       setUser(JSON.parse(storedUser));
-      return;
     }
 
-    // 🔍 No stored user — ask backend who we are
+    // Always verify session from backend in production
+    console.log("Here");
     fetch(`${BACKEND_BASE_URL}/account-service/session`, {
-      credentials: "include", // sends JSESSIONID
+      credentials: "include",
     })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (data?.user) {
           setUser(data.user);
           localStorage.setItem('legalens_user', JSON.stringify(data.user));
-          navigate("/dashboard");
+          navigate("/dashboard", { replace: true });
         } else {
-          navigate("/login");
+          localStorage.removeItem('legalens_user');
+          navigate("https://api.legalens.org/account-service/login", { replace: true });
         }
+        console.log("Fail");
       })
-      .catch(() => navigate("/login"));
-  }, []);
+      .catch(() => {
+        localStorage.removeItem('legalens_user');
+        navigate("https://api.legalens.org/account-service/login", { replace: true });
+      });
+}, []);
+
+
+  // useEffect(() => {
+  //   const storedUser = localStorage.getItem('legalens_user');
+  //   if (storedUser) {
+  //     setUser(JSON.parse(storedUser));
+  //     return;
+  //   }
+
+  //   // 🔍 No stored user — ask backend who we are
+  //   fetch(`${BACKEND_BASE_URL}/account-service/session`, {
+  //     credentials: "include", // sends JSESSIONID
+  //   })
+  //     .then(res => res.ok ? res.json() : null)
+  //     .then(data => {
+  //       if (data?.user) {
+  //         setUser(data.user);
+  //         localStorage.setItem('legalens_user', JSON.stringify(data.user));
+  //         navigate("/dashboard");
+  //       } else {
+  //         navigate("/login");
+  //       }
+  //     })
+  //     .catch(() => navigate("/login"));
+  // }, []);
 
 
   const handleLogin = () => {
