@@ -33,6 +33,7 @@ export const useAppStore = create<AppStore>()(
 export const useAuth = () => {
   const user = useAppStore((state) => state.user);
   const isAuthenticated = useAppStore((state) => state.isAuthenticated);
+  const isAuthLoading = useAppStore((state) => state.isAuthLoading);
   const login = useAppStore((state) => state.login);
   const logout = useAppStore((state) => state.logout);
   const updateProfile = useAppStore((state) => state.updateProfile);
@@ -48,6 +49,7 @@ export const useAuth = () => {
   return {
     user,
     isAuthenticated,
+    isAuthLoading,
     login,
     logout,
     updateProfile,

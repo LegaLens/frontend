@@ -1,4 +1,15 @@
 import type { StateCreator } from "zustand";
+import {
+  storeToken,
+  getToken,
+  removeToken,
+  storeUser,
+  getUser,
+  removeUser,
+  clearAuth,
+  type StoredUser,
+} from "../../utils/tokenStorage";
+import { apiGet, apiPost } from "../../utils/apiClient";
 
 export interface User {
   id: string;
@@ -9,7 +20,8 @@ export interface User {
 export interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
-  login: (user: User) => void;
+  isAuthLoading: boolean;
+  login: (user: User, token?: string) => void;
   logout: () => void;
   updateProfile: (name: string, email: string) => void;
   handleLogin: () => void;
@@ -26,20 +38,24 @@ export interface AuthState {
 export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
   user: null,
   isAuthenticated: false,
-  login: (user) => {
+  isAuthLoading: true,
+  login: (user, token?) => {
     set({ user, isAuthenticated: true });
-    localStorage.setItem("legalens_user", JSON.stringify(user));
+    storeUser(user);
+    if (token) {
+      storeToken(token);
+    }
   },
   logout: () => {
     set({ user: null, isAuthenticated: false });
-    localStorage.removeItem("legalens_user");
+    clearAuth();
   },
   updateProfile: (name, email) => {
     const currentUser = get().user;
     if (currentUser) {
       const updatedUser = { ...currentUser, name, email };
       set({ user: updatedUser });
-      localStorage.setItem("legalens_user", JSON.stringify(updatedUser));
+      storeUser(updatedUser);
     }
   },
   handleLogin: () => {
@@ -49,24 +65,9 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
       // Basic auth mode - redirect to login page
       window.location.href = "/login";
     } else {
-      // Detect dev/local for mock auth
-      const isDev = window.location.hostname === "localhost";
-
-      if (isDev) {
-        // Create mock user for instant login
-        const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-        get().login(mockUser);
-
-        // Optional: if you want to persist empty contracts too
-        localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-        // Directly go to dashboard
-        window.location.href = "/dashboard";
-      } else {
-        // Production login (Cognito)
-        window.location.href =
-          "https://api.legalens.org/account-service/userLogin";
-      }
+      // Cognito login
+      window.location.href =
+        "https://api.legalens.org/account-service/userLogin";
     }
   },
   handleLogout: (setContracts, navigate) => {
@@ -87,24 +88,9 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
       // Basic auth mode - use React Router navigation
       navigate("/login");
     } else {
-      // Detect dev/local for mock auth
-      const isDev = window.location.hostname === "localhost";
-
-      if (isDev) {
-        // Create mock user for instant login
-        const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-        get().login(mockUser);
-
-        // Optional: if you want to persist empty contracts too
-        localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-        // Directly go to dashboard
-        navigate("/dashboard");
-      } else {
-        // Production login (Cognito)
-        window.location.href =
-          "https://api.legalens.org/account-service/userLogin";
-      }
+      // Cognito login
+      window.location.href =
+        "https://api.legalens.org/account-service/userLogin";
     }
   },
   handleBasicLogin: (email, password) => {
@@ -117,15 +103,33 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
         email: "admin@local",
         name: "Admin User",
       };
-      get().login(adminUser);
+      const basicToken = "basic_auth_token";
+      get().login(adminUser, basicToken);
       return true;
     }
     return false;
   },
   initializeAuth: async (navigate) => {
-    const storedUser = localStorage.getItem("legalens_user");
-    if (storedUser) {
-      get().login(JSON.parse(storedUser));
+    set({ isAuthLoading: true });
+    
+    // Check if we have both user and token stored
+    const storedUser = getUser();
+    const storedToken = getToken();
+
+    if (storedUser && storedToken) {
+      // We have both, use them
+      get().login(storedUser, storedToken);
+      set({ isAuthLoading: false });
+      // User is logged in, let them proceed to wherever they were going
+      return;
+    }
+
+    // If we have user but no token, clear everything and require re-login
+    if (storedUser && !storedToken) {
+      console.warn("User found but no token - clearing auth");
+      clearAuth();
+      set({ isAuthLoading: false });
+      navigate("/");
       return;
     }
 
@@ -133,44 +137,12 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
 
     if (isBasicAuth) {
       // Basic auth mode - stay on home page, user needs to login manually
+      set({ isAuthLoading: false });
       navigate("/");
     } else {
-      // Detect dev/local for mock auth
-      const isDev = window.location.hostname === "localhost";
-
-      if (isDev) {
-        // Create mock user for instant login
-        const mockUser = { id: "dev", email: "dev@local", name: "Dev User" };
-        get().login(mockUser);
-
-        // Optional: if you want to persist empty contracts too
-        localStorage.setItem("legalens_contracts", JSON.stringify([]));
-
-        // Directly go to dashboard
-        navigate("/dashboard");
-      } else {
-        // 🔍 No stored user — ask backend who we are
-        try {
-          const response = await fetch(
-            `${
-              (import.meta as any).env?.VITE_BACKEND_BASE_URL ||
-              "https://api.legalens.org"
-            }/account-service/session`,
-            {
-              credentials: "include", // sends JSESSIONID
-            }
-          );
-          const data = response.ok ? await response.json() : null;
-          if (data?.user) {
-            get().login(data.user);
-            navigate("/dashboard");
-          } else {
-            navigate("/");
-          }
-        } catch {
-          navigate("/");
-        }
-      }
+      // No stored credentials - user needs to login
+      set({ isAuthLoading: false });
+      // Don't navigate, let user stay on current page
     }
   },
 });
