@@ -40,7 +40,7 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
   isAuthenticated: false,
   isAuthLoading: true,
   login: (user, token?) => {
-    set({ user, isAuthenticated: true });
+    set({ user, isAuthenticated: true, isAuthLoading: false });
     storeUser(user);
     if (token) {
       storeToken(token);
@@ -67,14 +67,14 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     } else {
       // Cognito login
       window.location.href =
-        "https://api.legalens.org/account-service/userLogin";
+        `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`;
     }
   },
   handleLogout: (setContracts, navigate) => {
     get().logout();
     setContracts([]);
-    localStorage.removeItem("legalens_contracts");
-    navigate("/");
+    localStorage.removeItem("legalens_user");
+    window.location.href = `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogout`;
   },
   handleUpdateProfile: (name, email) => {
     const user = get().user;
@@ -82,16 +82,18 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     get().updateProfile(name, email);
   },
   handleLoginWithNavigate: (navigate) => {
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+    console.log("[Auth] Handling login with navigate");
+    console.log(import.meta.env.VITE_BACKEND_BASE_URL);
+    // const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
 
-    if (isBasicAuth) {
-      // Basic auth mode - use React Router navigation
-      navigate("/login");
-    } else {
+    // if (isBasicAuth) {
+    //   // Basic auth mode - use React Router navigation
+    //   navigate("/login");
+    // } else {
       // Cognito login
       window.location.href =
-        "https://api.legalens.org/account-service/userLogin";
-    }
+        `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`;
+    // }
   },
   handleBasicLogin: (email, password) => {
     const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";

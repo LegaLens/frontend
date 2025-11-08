@@ -11,11 +11,13 @@
 
 import { useEffect } from "react";
 
+
 export function Login() {
   useEffect(() => {
+    console.log("[Login] Component mounted");
     // Redirect to Cognito login
     window.location.replace(
-      "https://api.legalens.org/account-service/userLogin"
+      `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`
     );
   }, []);
 
