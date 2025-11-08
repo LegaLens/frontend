@@ -83,6 +83,7 @@ export function ContractAnalysis({
         },
         body: JSON.stringify({
           priceType: "unlock_review",
+          contract_id: contract.id,
           // return to same contract page and include contract id so we can update UI on redirect
           successUrl: `${window.location.origin}${window.location.pathname}?checkout=success&contract_id=${contract.id}`,
           cancelUrl: window.location.href,
