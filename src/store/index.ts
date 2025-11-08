@@ -3,12 +3,14 @@ import { devtools } from "zustand/middleware";
 import { createUiSlice } from "./slices/uiSlice";
 import { createDashboardSlice } from "./slices/dashboardSlice";
 import { createContractSlice } from "./slices/contractSlice";
+import { createAuthSlice } from "./slices/authSlice";
 import type { UiState } from "./slices/uiSlice";
 import type { DashboardState } from "./slices/dashboardSlice";
 import type { ContractState } from "./slices/contractSlice";
+import type { AuthState } from "./slices/authSlice";
 
 // Combined store interface
-interface AppStore extends UiState, DashboardState, ContractState {
+interface AppStore extends UiState, DashboardState, ContractState, AuthState {
   // Add more slices here as needed
 }
 
@@ -16,6 +18,7 @@ interface AppStore extends UiState, DashboardState, ContractState {
 export const useAppStore = create<AppStore>()(
   devtools(
     (...a) => ({
+      ...createAuthSlice(...a),
       ...createUiSlice(...a),
       ...createDashboardSlice(...a),
       ...createContractSlice(...a),
@@ -116,5 +119,31 @@ export const useContract = () => {
   };
 };
 
+export const useAuth = () => {
+  const user = useAppStore((state) => state.user);
+  const isAuthenticated = useAppStore((state) => state.isAuthenticated);
+  const isLoading = useAppStore((state) => state.isLoading);
+  const error = useAppStore((state) => state.error);
+  const setTokens = useAppStore((state) => state.setTokens);
+  const logout = useAppStore((state) => state.logout);
+  const login = useAppStore((state) => state.login);
+  const setLoading = useAppStore((state) => state.setLoading);
+  const setError = useAppStore((state) => state.setError);
+  const checkAuthStatus = useAppStore((state) => state.checkAuthStatus);
+
+  return {
+    user,
+    isAuthenticated,
+    isLoading,
+    error,
+    setTokens,
+    logout,
+    login,
+    setLoading,
+    setError,
+    checkAuthStatus,
+  };
+};
+
 // Export types
-export type { AppStore, UiState, DashboardState, ContractState };
+export type { AppStore, UiState, DashboardState, ContractState, AuthState };

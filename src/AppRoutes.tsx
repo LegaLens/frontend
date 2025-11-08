@@ -41,15 +41,7 @@ export default function AppRoutes() {
 
       <Routes>
         {/* Public */}
-        <Route
-          path="/"
-          element={
-            <Home
-              onGetStarted={() => navigate("/dashboard")}
-              onLogin={() => navigate("/dashboard")}
-            />
-          }
-        />
+        <Route path="/" element={<Home />} />
 
         {/* Dashboard */}
         <Route

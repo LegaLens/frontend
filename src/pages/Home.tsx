@@ -7,15 +7,14 @@ import {
   Play,
   FileText,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { ScaleIcon } from "../components/Icon/ScaleIcon";
+import { useAuth } from "../store";
 
-type HomeProps = {
-  onGetStarted: () => void;
-  onLogin: () => void;
-};
-
-export function Home({ onGetStarted, onLogin }: HomeProps) {
+export function Home() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
   return (
     <div className="min-h-screen">
       {/* Header */}
@@ -34,12 +33,13 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
           <div className="flex items-center gap-4">
             <Button
               variant="ghost"
-              onClick={onLogin}
+              onClick={() => navigate("/dashboard")}
               className="cursor-pointer"
             >
               Try Demo
             </Button>
-            <Button onClick={onGetStarted}>Get Started</Button>
+            <Button onClick={() => navigate("/dashboard")}>Get Started</Button>
+            <Button onClick={login}>Login</Button>
           </div>
         </div>
       </header>
@@ -61,7 +61,7 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
               — all in plain, friendly language.
             </p>
             <div className="flex items-center justify-center gap-4">
-              <Button size="lg" onClick={onGetStarted}>
+              <Button size="lg" onClick={() => navigate("/dashboard")}>
                 Start Free Analysis
               </Button>
               <Button size="lg" variant="outline">
@@ -407,7 +407,7 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
               <Button
                 size="lg"
                 className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
-                onClick={onGetStarted}
+                onClick={() => navigate("/dashboard")}
               >
                 Get Started Free
               </Button>
@@ -432,7 +432,7 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
           <Button
             size="lg"
             className="bg-white text-teal-700 hover:bg-amber-50 shadow-lg cursor-pointer"
-            onClick={onGetStarted}
+            onClick={() => navigate("/dashboard")}
           >
             Get Started Free
           </Button>
