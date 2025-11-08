@@ -54,6 +54,7 @@ export function ContractAnalysis({
   } = useContract();
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [handledCheckout, setHandledCheckout] = useState(false);
+  const local = localStorage.getItem("legalens_user");
 
   // If Stripe redirects back with ?checkout=success&contract_id=..., mark as unlocked
   useEffect(() => {
@@ -76,7 +77,10 @@ export function ContractAnalysis({
     try {
       const res = await fetch("https://api.legalens.org/upgrade-contract/call-payment-intent", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "X-User-Token": local ?? ""
+        },
         body: JSON.stringify({
           priceType: "unlock_review",
           // return to same contract page and include contract id so we can update UI on redirect
