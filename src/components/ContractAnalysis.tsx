@@ -75,6 +75,10 @@ export function ContractAnalysis({
     if (isCheckingOut) return;
     setIsCheckingOut(true);
     try {
+      if (!contract?.id) {
+        toast.error("Contract ID is missing.");
+        return;
+      }
       const res = await fetch("https://api.legalens.org/upgrade-contract/call-payment-intent", {
         method: "POST",
         headers: { 
@@ -96,6 +100,8 @@ export function ContractAnalysis({
       }
 
       const stripe = await stripePromise;
+      console.log(data);
+      console.log(stripe);
       // TS may not include redirectToCheckout on the typed Stripe object — cast to any
       await (stripe as any)?.redirectToCheckout({ sessionId: data.sessionId });
     } catch (err) {
