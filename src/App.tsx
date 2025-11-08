@@ -131,7 +131,7 @@ function AppRoutes() {
         />
 
         {/* ONLY ENABLE THIS IN DEV */}
-        {/* <Route
+        <Route
           path="/dashboard"
           element={
             <Dashboard
@@ -158,11 +158,11 @@ function AppRoutes() {
               />
             )
           }
-        /> */}
+        />
         {/* ONLY ENABLE THIS IN DEV */}
 
         {/* Protected */}
-        <Route
+        {/* <Route
           path="/dashboard"
           element={
             user ? (
@@ -195,7 +195,7 @@ function AppRoutes() {
               <Navigate to="/" replace />
             )
           }
-        />
+        /> */}
 
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

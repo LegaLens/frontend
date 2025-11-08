@@ -14,96 +14,12 @@ export type ReviewIssue = {
   recommendation: string;
 };
 
-// Helper function to parse contract clauses
-export function parseContractClauses(input: string): Clause[] {
-  // Remove escaped quotes at the beginning and end if present
-  let cleanInput = input.trim();
-  if (cleanInput.startsWith('\\"') && cleanInput.endsWith('\\"')) {
-    cleanInput = cleanInput.slice(2, -2);
-  } else if (cleanInput.startsWith('"') && cleanInput.endsWith('"')) {
-    cleanInput = cleanInput.slice(1, -1);
-  }
-
-  // Updated regex to match: [Section], Description text.;;
-  // Handles both quoted and unquoted descriptions
-  const regex = /\[([^\]]+)\],\s*(?:'([^']+)'|([^;]+))\.?\s*;;/g;
-  const clauses: Clause[] = [];
-
-  let match;
-  while ((match = regex.exec(cleanInput)) !== null) {
-    let section = match[1]?.trim();
-    // Get description from either quoted (match[2]) or unquoted (match[3]) capture group
-    let summary = (match[2] || match[3])?.trim();
-
-    if (section && summary) {
-      // Clean up section: remove quotes
-      section = section
-        .replace(/^['"]/, "") // Remove leading quote
-        .replace(/['"]$/, "") // Remove trailing quote
-        .trim();
-
-      // Clean up summary: remove leading/trailing brackets and quotes
-      summary = summary
-        .replace(/^\[['"]?/, "") // Remove [' or [" at start
-        .replace(/['"]?\]$/, "") // Remove '] or "] at end
-        .replace(/['"]\]?\\"?$/, "") // Remove trailing quotes and escaped quotes
-        .replace(/^\["?/, "") // Remove [" at start
-        .trim();
-
-      clauses.push({
-        section,
-        summary,
-      });
-    }
-  }
-
-  return clauses;
-}
-
-// Helper function to parse contract review issues
-export function parseReviewIssues(input: string): ReviewIssue[] {
-  // Remove escaped quotes at the beginning and end if present
-  let cleanInput = input.trim();
-  if (cleanInput.startsWith('\\"') && cleanInput.endsWith('\\"')) {
-    cleanInput = cleanInput.slice(2, -2);
-  } else if (cleanInput.startsWith('"') && cleanInput.endsWith('"')) {
-    cleanInput = cleanInput.slice(1, -1);
-  }
-
-  // Regex to match: [Section], [Issue], [Recommendation];;
-  const regex = /\[([^\]]+)\],\s*\[([^\]]+)\],\s*\[([^\]]+)\]\.?\s*;;/g;
-  const issues: ReviewIssue[] = [];
-
-  let match;
-  while ((match = regex.exec(cleanInput)) !== null) {
-    let section = match[1]?.trim();
-    let issue = match[2]?.trim();
-    let recommendation = match[3]?.trim();
-
-    if (section && issue && recommendation) {
-      // Clean up section, issue, and recommendation: remove quotes
-      section = section
-        .replace(/^['"]/, "") // Remove leading quote
-        .replace(/['"]$/, "") // Remove trailing quote
-        .trim();
-
-      issue = issue.replace(/^['"]/, "").replace(/['"]$/, "").trim();
-
-      recommendation = recommendation
-        .replace(/^['"]/, "")
-        .replace(/['"]$/, "")
-        .trim();
-
-      issues.push({
-        section,
-        issue,
-        recommendation,
-      });
-    }
-  }
-
-  return issues;
-}
+// Comparison item type for parsed contract comparison
+export type ComparisonItem = {
+  section: string;
+  contract1: string;
+  contract2: string;
+};
 
 // Contract type definition
 export type Contract = {
@@ -127,11 +43,160 @@ export type Contract = {
   hasReview?: boolean;
   reviewIssues?: ReviewIssue[];
   rawReview?: string;
+  riskAssessment?: {
+    overallRisk: "low" | "medium" | "high";
+    issues: Array<{
+      severity: "low" | "medium" | "high";
+      clause: string;
+      issue: string;
+      suggestion: string;
+    }>;
+  };
   comparedWith?: string[];
   comparisons?: {
-    [contractId: string]: { insights?: string[]; recommendation?: string };
+    [contractId: string]: {
+      insights?: string[];
+      recommendation?: string;
+      rawResult?: string;
+      parsedItems?: ComparisonItem[];
+    };
   };
 };
+
+// Helper function to parse contract comparison results
+export function parseComparisonItems(input: string): ComparisonItem[] {
+  // Remove escaped quotes at the beginning and end if present
+  let cleanInput = input.trim();
+  if (cleanInput.startsWith('\\"') && cleanInput.endsWith('\\"')) {
+    cleanInput = cleanInput.slice(2, -2);
+  } else if (cleanInput.startsWith('"') && cleanInput.endsWith('"')) {
+    cleanInput = cleanInput.slice(1, -1);
+  }
+
+  console.log(
+    "Parsing comparison input (first 300 chars):",
+    cleanInput.substring(0, 300)
+  );
+
+  const items: ComparisonItem[] = [];
+
+  // Try to parse as JSON array first (most reliable)
+  try {
+    // Check if the entire input is a valid JSON array
+    if (cleanInput.startsWith("[") && cleanInput.endsWith("]")) {
+      const parsed = JSON.parse(cleanInput);
+      if (Array.isArray(parsed)) {
+        // Check if it's an array of arrays (proper format)
+        if (parsed.length > 0 && Array.isArray(parsed[0])) {
+          parsed.forEach((item, index) => {
+            if (Array.isArray(item) && item.length >= 3) {
+              items.push({
+                section: String(item[0] || "").trim(),
+                contract1: String(item[1] || "").trim(),
+                contract2: String(item[2] || "").trim(),
+              });
+              console.log(`Parsed item ${index + 1}:`, {
+                section: item[0],
+                contract1: String(item[1]).substring(0, 50) + "...",
+                contract2: String(item[2]).substring(0, 50) + "...",
+              });
+            }
+          });
+          console.log("Total parsed items (JSON array):", items.length);
+          return items;
+        }
+      }
+    }
+  } catch (e) {
+    console.log("Not a JSON array, trying pattern matching...");
+  }
+
+  // Fallback: Split by ;; to get individual comparison items
+  const parts = cleanInput.split(";;").filter((p) => p.trim().length > 0);
+
+  for (const part of parts) {
+    const trimmedPart = part.trim();
+    if (!trimmedPart) continue;
+
+    // Try parsing as JSON array first
+    try {
+      const parsed = JSON.parse(trimmedPart);
+      if (Array.isArray(parsed) && parsed.length >= 3) {
+        items.push({
+          section: String(parsed[0] || "").trim(),
+          contract1: String(parsed[1] || "").trim(),
+          contract2: String(parsed[2] || "").trim(),
+        });
+        console.log(`Parsed item ${items.length}:`, {
+          section: parsed[0],
+          contract1: String(parsed[1]).substring(0, 50) + "...",
+          contract2: String(parsed[2]).substring(0, 50) + "...",
+        });
+        continue;
+      }
+    } catch (e) {
+      // Not JSON, continue with bracket matching
+    }
+
+    // Match pattern: [Section], [Description1], [Description2]
+    // Using a more robust approach: find the first [, then find matching ], repeat
+    const brackets: { start: number; end: number; content: string }[] = [];
+    let depth = 0;
+    let start = -1;
+
+    for (let i = 0; i < trimmedPart.length; i++) {
+      if (trimmedPart[i] === "[") {
+        if (depth === 0) {
+          start = i;
+        }
+        depth++;
+      } else if (trimmedPart[i] === "]") {
+        depth--;
+        if (depth === 0 && start !== -1) {
+          brackets.push({
+            start,
+            end: i,
+            content: trimmedPart.substring(start + 1, i),
+          });
+          start = -1;
+        }
+      }
+    }
+
+    if (brackets.length >= 3) {
+      let section = brackets[0]?.content.trim() || "";
+      let contract1 = brackets[1]?.content.trim() || "";
+      let contract2 = brackets[2]?.content.trim() || "";
+
+      // Clean up quotes
+      section = section.replace(/^['"]/, "").replace(/['"]$/, "").trim();
+      contract1 = contract1.replace(/^['"]/, "").replace(/['"]$/, "").trim();
+      contract2 = contract2.replace(/^['"]/, "").replace(/['"]$/, "").trim();
+
+      if (section && contract1 && contract2) {
+        items.push({
+          section,
+          contract1,
+          contract2,
+        });
+
+        console.log(`Parsed item ${items.length}:`, {
+          section,
+          contract1: contract1.substring(0, 50) + "...",
+          contract2: contract2.substring(0, 50) + "...",
+        });
+      }
+    } else {
+      console.warn(
+        "Could not parse part (found " + brackets.length + " brackets):",
+        trimmedPart.substring(0, 100)
+      );
+    }
+  }
+
+  console.log("Total parsed items:", items.length);
+  return items;
+}
 
 // Constants from environment variables
 export const BACKEND_BASE_URL =
@@ -205,7 +270,7 @@ export const createContractSlice: StateCreator<
     }
   },
 
-  // Upload contract
+  // Upload contract with analysis
   handleUploadContract: async (file: File, userId: string) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -260,9 +325,43 @@ export const createContractSlice: StateCreator<
         JSON.stringify(updatedContracts)
       );
 
-      console.log("✅ Upload complete");
+      // Step 3: Kick off analysis immediately
+      const analysisResp = await apiPost<{ result: any }>(
+        "/contract-analysis/get_analysis/",
+        {
+          extract_id: newContract.id,
+          analysis_type: "summary",
+        }
+      );
+
+      if (!analysisResp.ok || !analysisResp.data) {
+        console.error("Analysis failed:", analysisResp.error);
+        throw new Error(analysisResp.error || "Analysis request failed");
+      }
+
+      const analysisData = analysisResp.data;
+
+      // Step 4: Update contract with results
+      const { contracts: currentContracts } = get();
+      const finalContracts = currentContracts.map((c) =>
+        c.id === newContract.id
+          ? {
+              ...c,
+              status: "completed" as const,
+              analyzed: true,
+              summary: analysisData.result,
+            }
+          : c
+      );
+      set({ contracts: finalContracts });
+      localStorage.setItem(
+        "legalens_contracts",
+        JSON.stringify(finalContracts)
+      );
+
+      console.log("✅ Upload + Analysis complete");
     } catch (err: any) {
-      console.error("❌ Upload failed:", err);
+      console.error("❌ Upload/analysis failed:", err);
       alert(`Upload failed: ${err.message}`);
     }
   },
@@ -297,15 +396,6 @@ export const createContractSlice: StateCreator<
 
       const data = response.data;
 
-      // Parse the raw summary result into structured clauses
-      const rawSummary =
-        typeof data.result === "string"
-          ? data.result
-          : typeof data === "string"
-          ? data
-          : JSON.stringify(data.result || data);
-      const parsedClauses = parseContractClauses(rawSummary);
-
       // Step 3: update the contract with the backend result
       const { contracts: currentContracts } = get();
       const completedContracts = currentContracts.map((c) =>
@@ -314,8 +404,6 @@ export const createContractSlice: StateCreator<
               ...c,
               status: "completed" as const,
               analyzed: true,
-              rawSummary: rawSummary,
-              parsedClauses: parsedClauses,
               summary: data.result || data,
             }
           : c
@@ -376,24 +464,10 @@ export const createContractSlice: StateCreator<
 
       const data = response.data;
 
-      // Parse the raw review result into structured issues
-      const rawReview =
-        typeof data.result === "string"
-          ? data.result
-          : typeof data === "string"
-          ? data
-          : JSON.stringify(data.result || data);
-      const reviewIssues = parseReviewIssues(rawReview);
-
       const { contracts } = get();
       const updatedContracts = contracts.map((c) =>
         c.id === contractId
-          ? {
-              ...c,
-              hasReview: true,
-              rawReview: rawReview,
-              reviewIssues: reviewIssues,
-            }
+          ? { ...c, hasReview: true, riskAssessment: data.result || data }
           : c
       );
       set({ contracts: updatedContracts });
@@ -425,7 +499,17 @@ export const createContractSlice: StateCreator<
       const data = response.data;
 
       const { contracts } = get();
-      const comparisonResult = data.result || data;
+      const rawResult = data.result || data;
+
+      // Parse the comparison result
+      const parsedItems =
+        typeof rawResult === "string" ? parseComparisonItems(rawResult) : [];
+
+      const comparisonResult = {
+        rawResult: rawResult,
+        parsedItems: parsedItems,
+      };
+
       const updatedContracts = contracts.map((c) => {
         if (c.id === contractId1) {
           return {

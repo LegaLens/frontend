@@ -7,7 +7,13 @@ import { createContractSlice } from "./slices/contractSlice";
 import type { AuthState } from "./slices/authSlice";
 import type { UiState } from "./slices/uiSlice";
 import type { DashboardState } from "./slices/dashboardSlice";
-import type { ContractState } from "./slices/contractSlice";
+import type {
+  ContractState,
+  Contract,
+  Clause,
+  ReviewIssue,
+  ComparisonItem,
+} from "./slices/contractSlice";
 
 // Combined store interface
 interface AppStore extends AuthState, UiState, DashboardState, ContractState {
@@ -151,4 +157,14 @@ export const useContract = () => {
 };
 
 // Export types
-export type { AppStore, AuthState, UiState, DashboardState, ContractState };
+export type {
+  AppStore,
+  AuthState,
+  UiState,
+  DashboardState,
+  ContractState,
+  Contract,
+  Clause,
+  ReviewIssue,
+  ComparisonItem,
+};

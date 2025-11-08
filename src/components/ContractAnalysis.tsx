@@ -49,6 +49,7 @@ export function ContractAnalysis({
   } = useContract();
 
   const [isGeneratingReview, setIsGeneratingReview] = useState(false);
+  const [isGeneratingComparison, setIsGeneratingComparison] = useState(false);
 
   // Get the latest contract from the store to reflect updates
   const contract =
@@ -72,13 +73,22 @@ export function ContractAnalysis({
     }
   };
 
-  const handleUnlockComparison = () => {
+  const handleUnlockComparison = async () => {
+    if (isGeneratingComparison) return; // Prevent multiple clicks
+
     if (!comparisonContract) {
       toast.error("Please select a contract to compare with");
       return;
     }
+
+    setIsGeneratingComparison(true);
     toast.success("Generating comparison...");
-    storeHandleUnlockComparison(contract.id, comparisonContract);
+
+    try {
+      await storeHandleUnlockComparison(contract.id, comparisonContract);
+    } finally {
+      setIsGeneratingComparison(false);
+    }
   };
 
   const selectedComparisonContract = contracts.find(
@@ -641,161 +651,123 @@ export function ContractAnalysis({
 
                       {comparisonContract && (
                         <>
-                          {comparisonData && selectedComparisonContract ? (
+                          {comparisonData &&
+                          selectedComparisonContract &&
+                          comparisonData.parsedItems &&
+                          comparisonData.parsedItems.length > 0 ? (
                             <div className="space-y-6">
-                              {/* Side-by-Side Comparison */}
-                              <div className="grid grid-cols-2 gap-4">
-                                {/* Current Contract */}
-                                <div className="bg-white rounded-2xl border-2 border-teal-300 p-6 shadow-sm">
-                                  <div className="flex items-center gap-2 mb-4">
-                                    <div className="h-8 w-8 bg-gradient-to-br from-teal-600 to-teal-700 rounded-lg flex items-center justify-center">
-                                      <FileText
-                                        className="h-4 w-4 text-white"
-                                        strokeWidth={2.5}
-                                      />
-                                    </div>
-                                    <h4 className="text-sm text-teal-700 font-medium">
-                                      Contract A
-                                    </h4>
-                                  </div>
-                                  <p className="text-xs text-stone-500 mb-4">
-                                    {contract.name}
-                                  </p>
-                                  <div className="space-y-3">
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Salary
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {contract.summary?.salary || "N/A"}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Working Hours
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {contract.summary?.workingHours ||
-                                          "N/A"}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Leave Days
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {contract.summary?.leaveDays || "N/A"}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Notice Period
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {contract.summary?.noticePeriod ||
-                                          "N/A"}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Comparison Contract */}
-                                <div className="bg-white rounded-2xl border-2 border-stone-300 p-6 shadow-sm">
-                                  <div className="flex items-center gap-2 mb-4">
-                                    <div className="h-8 w-8 bg-gradient-to-br from-stone-600 to-stone-700 rounded-lg flex items-center justify-center">
-                                      <FileText
-                                        className="h-4 w-4 text-white"
-                                        strokeWidth={2.5}
-                                      />
-                                    </div>
-                                    <h4 className="text-sm text-stone-700 font-medium">
-                                      Contract B
-                                    </h4>
-                                  </div>
-                                  <p className="text-xs text-stone-500 mb-4">
-                                    {selectedComparisonContract.name}
-                                  </p>
-                                  <div className="space-y-3">
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Salary
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {selectedComparisonContract.summary
-                                          ?.salary || "N/A"}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Working Hours
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {selectedComparisonContract.summary
-                                          ?.workingHours || "N/A"}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Leave Days
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {selectedComparisonContract.summary
-                                          ?.leaveDays || "N/A"}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-xs text-stone-500 mb-1">
-                                        Notice Period
-                                      </p>
-                                      <p className="text-sm text-stone-900">
-                                        {selectedComparisonContract.summary
-                                          ?.noticePeriod || "N/A"}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Key Insights */}
-                              <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                                <h4 className="text-lg text-stone-900 mb-4 flex items-center gap-2">
-                                  <Sparkles className="h-5 w-5 text-teal-600" />
-                                  Key Insights
-                                </h4>
-                                <ul className="space-y-3">
-                                  {comparisonData.insights?.map(
-                                    (insight, index) => (
-                                      <li
-                                        key={index}
-                                        className="flex items-start gap-3"
-                                      >
-                                        <CheckCircle2
-                                          className="h-5 w-5 text-teal-600 shrink-0 mt-0.5"
-                                          strokeWidth={2.5}
-                                        />
-                                        <span className="text-sm text-stone-700 leading-relaxed">
-                                          {insight}
-                                        </span>
-                                      </li>
-                                    )
-                                  )}
-                                </ul>
-                              </div>
-
-                              {/* Recommendation */}
-                              <div className="bg-gradient-to-br from-teal-50 to-amber-50/50 rounded-2xl border border-teal-200 p-6">
-                                <h4 className="text-lg text-stone-900 mb-3 flex items-center gap-2">
-                                  <ShieldAlert
-                                    className="h-5 w-5 text-teal-700"
+                              {/* Success Header */}
+                              <div className="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-2xl border border-teal-200 p-6">
+                                <div className="flex items-center gap-3 mb-2">
+                                  <CheckCircle2
+                                    className="h-6 w-6 text-teal-600"
                                     strokeWidth={2.5}
                                   />
-                                  Our Recommendation
-                                </h4>
-                                <p className="text-sm text-stone-700 leading-relaxed">
-                                  {comparisonData.recommendation ||
-                                    "No recommendation available"}
+                                  <h3 className="text-lg text-stone-900">
+                                    Comparison Complete
+                                  </h3>
+                                </div>
+                                <p className="text-sm text-stone-600">
+                                  Below is a detailed side-by-side comparison of
+                                  key sections between these two contracts.
                                 </p>
                               </div>
+
+                              {/* Detailed Section Comparisons */}
+                              <div className="space-y-4">
+                                {comparisonData.parsedItems.map(
+                                  (item, index) => (
+                                    <div
+                                      key={index}
+                                      className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden"
+                                    >
+                                      {/* Section Header */}
+                                      <div className="bg-gradient-to-r from-stone-100 to-stone-50 px-6 py-4 border-b border-stone-200">
+                                        <h4 className="text-base font-medium text-stone-900">
+                                          {item.section}
+                                        </h4>
+                                      </div>
+
+                                      {/* Side-by-Side Content */}
+                                      <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-stone-200">
+                                        {/* Contract 1 */}
+                                        <div className="p-6">
+                                          <div className="flex items-center gap-2 mb-3">
+                                            <div className="h-2 w-2 rounded-full bg-teal-500"></div>
+                                            <span className="text-xs font-medium text-stone-600 uppercase tracking-wide">
+                                              {contract.name}
+                                            </span>
+                                          </div>
+                                          <p className="text-sm text-stone-700 leading-relaxed">
+                                            {item.contract1}
+                                          </p>
+                                        </div>
+
+                                        {/* Contract 2 */}
+                                        <div className="p-6">
+                                          <div className="flex items-center gap-2 mb-3">
+                                            <div className="h-2 w-2 rounded-full bg-indigo-500"></div>
+                                            <span className="text-xs font-medium text-stone-600 uppercase tracking-wide">
+                                              {selectedComparisonContract.name}
+                                            </span>
+                                          </div>
+                                          <p className="text-sm text-stone-700 leading-relaxed">
+                                            {item.contract2}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )
+                                )}
+                              </div>
+
+                              {/* Key Insights (if available) */}
+                              {comparisonData.insights &&
+                                comparisonData.insights.length > 0 && (
+                                  <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+                                    <h4 className="text-lg text-stone-900 mb-4 flex items-center gap-2">
+                                      <Sparkles
+                                        className="h-5 w-5 text-teal-600"
+                                        strokeWidth={2.5}
+                                      />
+                                      Key Insights
+                                    </h4>
+                                    <ul className="space-y-3">
+                                      {comparisonData.insights.map(
+                                        (insight, index) => (
+                                          <li
+                                            key={index}
+                                            className="flex items-start gap-3"
+                                          >
+                                            <CheckCircle2
+                                              className="h-5 w-5 text-teal-600 shrink-0 mt-0.5"
+                                              strokeWidth={2.5}
+                                            />
+                                            <span className="text-sm text-stone-700 leading-relaxed">
+                                              {insight}
+                                            </span>
+                                          </li>
+                                        )
+                                      )}
+                                    </ul>
+                                  </div>
+                                )}
+
+                              {/* Recommendation (if available) */}
+                              {comparisonData.recommendation && (
+                                <div className="bg-gradient-to-br from-teal-50 to-amber-50/50 rounded-2xl border border-teal-200 p-6">
+                                  <h4 className="text-lg text-stone-900 mb-3 flex items-center gap-2">
+                                    <ShieldAlert
+                                      className="h-5 w-5 text-teal-700"
+                                      strokeWidth={2.5}
+                                    />
+                                    Our Recommendation
+                                  </h4>
+                                  <p className="text-sm text-stone-700 leading-relaxed">
+                                    {comparisonData.recommendation}
+                                  </p>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">
@@ -809,10 +781,13 @@ export function ContractAnalysis({
                               </p>
                               <Button
                                 onClick={handleUnlockComparison}
-                                className="bg-teal-600 hover:bg-teal-700 cursor-pointer"
+                                disabled={isGeneratingComparison}
+                                className="bg-teal-600 hover:bg-teal-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 <Sparkles className="h-4 w-4 mr-2" />
-                                Generate Comparison
+                                {isGeneratingComparison
+                                  ? "Generating..."
+                                  : "Generate Comparison"}
                               </Button>
                             </div>
                           )}
