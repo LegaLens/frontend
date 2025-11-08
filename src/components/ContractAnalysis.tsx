@@ -95,6 +95,7 @@ export function ContractAnalysis({
       });
 
       const data = await res.json();
+      console.log(data);
       if (!res.ok || !data.sessionId) {
         throw new Error(data?.message || "Failed to create checkout session");
       }
