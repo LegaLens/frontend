@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowLeft,
   FileText,
@@ -24,6 +24,12 @@ import { toast } from "sonner";
 import type { Contract } from "../App";
 import { ScaleIcon } from "./ScaleIcon";
 import { useAuth, useContract } from "../store";
+import { loadStripe } from "@stripe/stripe-js";
+
+// Load Stripe publishable key from environment
+const stripePromise = loadStripe(
+  import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string
+);
 
 type ContractAnalysisProps = {
   contract: Contract;
@@ -46,10 +52,53 @@ export function ContractAnalysis({
     handleGenerateReview: storeHandleGenerateReview,
     handleUnlockComparison: storeHandleUnlockComparison,
   } = useContract();
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [handledCheckout, setHandledCheckout] = useState(false);
 
-  const handleUnlockReview = () => {
-    toast.success("Payment successful! Review and Comparison unlocked.");
-    storeHandleUnlockReview(contract.id);
+  // If Stripe redirects back with ?checkout=success&contract_id=..., mark as unlocked
+  useEffect(() => {
+    if (handledCheckout) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") === "success" && params.get("contract_id") === contract.id) {
+      // use the store action (storeHandleUnlockReview) to mark contract unlocked
+      storeHandleUnlockReview(contract.id);
+      setHandledCheckout(true);
+      // Remove query params without reloading
+      const cleanUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, "", cleanUrl);
+      toast.success("Payment successful — content unlocked.");
+    }
+  }, [contract.id, handledCheckout, storeHandleUnlockReview]);
+ 
+  const handleUnlockReview = async () => {
+    if (isCheckingOut) return;
+    setIsCheckingOut(true);
+    try {
+      const res = await fetch("https://api.legalens.org/upgrade-contract/call-payment-intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          priceType: "unlock_review",
+          // return to same contract page and include contract id so we can update UI on redirect
+          successUrl: `${window.location.origin}${window.location.pathname}?checkout=success&contract_id=${contract.id}`,
+          cancelUrl: window.location.href,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.sessionId) {
+        throw new Error(data?.message || "Failed to create checkout session");
+      }
+
+      const stripe = await stripePromise;
+      // TS may not include redirectToCheckout on the typed Stripe object — cast to any
+      await (stripe as any)?.redirectToCheckout({ sessionId: data.sessionId });
+    } catch (err) {
+      console.error(err);
+      toast.error("Unable to start checkout. Please try again.");
+    } finally {
+      setIsCheckingOut(false);
+    }
   };
 
   const handleGenerateReview = () => {
