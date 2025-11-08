@@ -7,6 +7,13 @@ export type Clause = {
   summary: string;
 };
 
+// Review issue type for parsed contract review
+export type ReviewIssue = {
+  section: string;
+  issue: string;
+  recommendation: string;
+};
+
 // Helper function to parse contract clauses
 export function parseContractClauses(input: string): Clause[] {
   // Remove escaped quotes at the beginning and end if present
@@ -53,6 +60,51 @@ export function parseContractClauses(input: string): Clause[] {
   return clauses;
 }
 
+// Helper function to parse contract review issues
+export function parseReviewIssues(input: string): ReviewIssue[] {
+  // Remove escaped quotes at the beginning and end if present
+  let cleanInput = input.trim();
+  if (cleanInput.startsWith('\\"') && cleanInput.endsWith('\\"')) {
+    cleanInput = cleanInput.slice(2, -2);
+  } else if (cleanInput.startsWith('"') && cleanInput.endsWith('"')) {
+    cleanInput = cleanInput.slice(1, -1);
+  }
+
+  // Regex to match: [Section], [Issue], [Recommendation];;
+  const regex = /\[([^\]]+)\],\s*\[([^\]]+)\],\s*\[([^\]]+)\]\.?\s*;;/g;
+  const issues: ReviewIssue[] = [];
+
+  let match;
+  while ((match = regex.exec(cleanInput)) !== null) {
+    let section = match[1]?.trim();
+    let issue = match[2]?.trim();
+    let recommendation = match[3]?.trim();
+
+    if (section && issue && recommendation) {
+      // Clean up section, issue, and recommendation: remove quotes
+      section = section
+        .replace(/^['"]/, "") // Remove leading quote
+        .replace(/['"]$/, "") // Remove trailing quote
+        .trim();
+
+      issue = issue.replace(/^['"]/, "").replace(/['"]$/, "").trim();
+
+      recommendation = recommendation
+        .replace(/^['"]/, "")
+        .replace(/['"]$/, "")
+        .trim();
+
+      issues.push({
+        section,
+        issue,
+        recommendation,
+      });
+    }
+  }
+
+  return issues;
+}
+
 // Contract type definition
 export type Contract = {
   id: string;
@@ -73,6 +125,8 @@ export type Contract = {
   parsedClauses?: Clause[];
   rawSummary?: string;
   hasReview?: boolean;
+  reviewIssues?: ReviewIssue[];
+  rawReview?: string;
   comparedWith?: string[];
   comparisons?: {
     [contractId: string]: { insights?: string[]; recommendation?: string };
@@ -151,7 +205,7 @@ export const createContractSlice: StateCreator<
     }
   },
 
-  // Upload contract with analysis
+  // Upload contract
   handleUploadContract: async (file: File, userId: string) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -206,52 +260,9 @@ export const createContractSlice: StateCreator<
         JSON.stringify(updatedContracts)
       );
 
-      // Step 3: Kick off analysis immediately
-      const analysisResp = await apiPost<{ result: any }>(
-        "/contract-analysis/get_analysis/",
-        {
-          extract_id: newContract.id,
-          analysis_type: "summary",
-        }
-      );
-
-      if (!analysisResp.ok || !analysisResp.data) {
-        console.error("Analysis failed:", analysisResp.error);
-        throw new Error(analysisResp.error || "Analysis request failed");
-      }
-
-      const analysisData = analysisResp.data;
-
-      // Parse the raw summary result into structured clauses
-      const rawSummary =
-        typeof analysisData.result === "string"
-          ? analysisData.result
-          : JSON.stringify(analysisData.result);
-      const parsedClauses = parseContractClauses(rawSummary);
-
-      // Step 4: Update contract with results
-      const { contracts: currentContracts } = get();
-      const finalContracts = currentContracts.map((c) =>
-        c.id === newContract.id
-          ? {
-              ...c,
-              status: "completed" as const,
-              analyzed: true,
-              rawSummary: rawSummary,
-              parsedClauses: parsedClauses,
-              summary: analysisData.result,
-            }
-          : c
-      );
-      set({ contracts: finalContracts });
-      localStorage.setItem(
-        "legalens_contracts",
-        JSON.stringify(finalContracts)
-      );
-
-      console.log("✅ Upload + Analysis complete");
+      console.log("✅ Upload complete");
     } catch (err: any) {
-      console.error("❌ Upload/analysis failed:", err);
+      console.error("❌ Upload failed:", err);
       alert(`Upload failed: ${err.message}`);
     }
   },
@@ -365,9 +376,25 @@ export const createContractSlice: StateCreator<
 
       const data = response.data;
 
+      // Parse the raw review result into structured issues
+      const rawReview =
+        typeof data.result === "string"
+          ? data.result
+          : typeof data === "string"
+          ? data
+          : JSON.stringify(data.result || data);
+      const reviewIssues = parseReviewIssues(rawReview);
+
       const { contracts } = get();
       const updatedContracts = contracts.map((c) =>
-        c.id === contractId ? { ...c, hasReview: true } : c
+        c.id === contractId
+          ? {
+              ...c,
+              hasReview: true,
+              rawReview: rawReview,
+              reviewIssues: reviewIssues,
+            }
+          : c
       );
       set({ contracts: updatedContracts });
       localStorage.setItem(

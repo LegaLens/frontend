@@ -368,15 +368,6 @@ export function Dashboard({
                     {new Date(contract.uploadDate).toLocaleDateString()}
                   </p>
 
-                  {contract.status === "completed" && contract.summary && (
-                    <div className="mb-4 p-3 bg-stone-50 rounded-xl">
-                      <p className="text-xs text-stone-600 mb-1">Job Title</p>
-                      <p className="text-sm text-stone-900">
-                        {contract.summary.jobTitle}
-                      </p>
-                    </div>
-                  )}
-
                   <Button
                     className={`w-full ${
                       contract.status === "uploaded"

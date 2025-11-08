@@ -32,7 +32,7 @@ type ContractAnalysisProps = {
 };
 
 export function ContractAnalysis({
-  contract,
+  contract: initialContract,
   contracts,
   onBack,
 }: ContractAnalysisProps) {
@@ -45,16 +45,31 @@ export function ContractAnalysis({
     handleUnlockReview: storeHandleUnlockReview,
     handleGenerateReview: storeHandleGenerateReview,
     handleUnlockComparison: storeHandleUnlockComparison,
+    contracts: storeContracts,
   } = useContract();
+
+  const [isGeneratingReview, setIsGeneratingReview] = useState(false);
+
+  // Get the latest contract from the store to reflect updates
+  const contract =
+    storeContracts.find((c) => c.id === initialContract.id) || initialContract;
 
   const handleUnlockReview = () => {
     toast.success("Payment successful! Review and Comparison unlocked.");
     storeHandleUnlockReview(contract.id);
   };
 
-  const handleGenerateReview = () => {
+  const handleGenerateReview = async () => {
+    if (isGeneratingReview) return; // Prevent multiple clicks
+
+    setIsGeneratingReview(true);
     toast.success("Generating review...");
-    storeHandleGenerateReview(contract.id);
+
+    try {
+      await storeHandleGenerateReview(contract.id);
+    } finally {
+      setIsGeneratingReview(false);
+    }
   };
 
   const handleUnlockComparison = () => {
@@ -349,7 +364,50 @@ export function ContractAnalysis({
             <TabsContent value="review" className="flex-1 overflow-hidden mt-0">
               <ScrollArea className="h-full">
                 <div className="p-6">
-                  {contract.hasReview ? (
+                  {contract.hasReview &&
+                  contract.reviewIssues &&
+                  contract.reviewIssues.length > 0 ? (
+                    <div className="space-y-4">
+                      {contract.reviewIssues.map((reviewItem, index) => (
+                        <div
+                          key={index}
+                          className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm"
+                        >
+                          <div className="flex items-start gap-3 mb-4">
+                            <AlertCircle
+                              className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
+                              strokeWidth={2.5}
+                            />
+                            <div className="flex-1">
+                              <h4 className="text-base font-medium text-stone-900 mb-2">
+                                {reviewItem.section}
+                              </h4>
+
+                              {/* Issue */}
+                              <div className="mb-3">
+                                <p className="text-xs font-medium text-red-700 mb-1">
+                                  ⚠️ Issue
+                                </p>
+                                <p className="text-sm text-stone-700 leading-relaxed">
+                                  {reviewItem.issue}
+                                </p>
+                              </div>
+
+                              {/* Recommendation */}
+                              <div className="bg-teal-50 border border-teal-200 rounded-xl p-3">
+                                <p className="text-xs font-medium text-teal-900 mb-1">
+                                  💡 Recommendation
+                                </p>
+                                <p className="text-sm text-teal-800 leading-relaxed">
+                                  {reviewItem.recommendation}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : contract.hasReview ? (
                     <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">
                       <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
                         <Sparkles
@@ -369,9 +427,12 @@ export function ContractAnalysis({
                         onClick={handleGenerateReview}
                         size="lg"
                         className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
+                        disabled={isGeneratingReview}
                       >
                         <Sparkles className="h-4 w-4 mr-2" />
-                        Generate Review
+                        {isGeneratingReview
+                          ? "Generating..."
+                          : "Generate Review"}
                       </Button>
                     </div>
                   ) : (
