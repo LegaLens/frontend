@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import { apiPost, apiGet } from "../../utils/apiClient";
 
 // Contract type definition
 export type Contract = {
@@ -113,11 +114,20 @@ export const createContractSlice: StateCreator<
 
     try {
       // Step 1: Upload contract
+      // Note: FormData uploads need special handling - use raw fetch but with token
+      const token = (await import("../../utils/tokenStorage")).getToken();
+      const headers: HeadersInit = {
+        "X-Cognito-User": userId || "guest_user",
+      };
+      
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${UPLOAD_CONTRACT_API}/contract/upload`, {
         method: "POST",
-        headers: {
-          "X-Cognito-User": userId || "guest_user",
-        },
+        headers,
+        credentials: token ? "same-origin" : "include",
         body: formData,
       });
 
@@ -152,25 +162,20 @@ export const createContractSlice: StateCreator<
       );
 
       // Step 3: Kick off analysis immediately
-      const analysisResp = await fetch(
-        `${BACKEND_BASE_URL}/contract-analysis/get_analysis/`,
+      const analysisResp = await apiPost<{ result: any }>(
+        "/contract-analysis/get_analysis/",
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            extract_id: newContract.id,
-            analysis_type: "summary",
-          }),
+          extract_id: newContract.id,
+          analysis_type: "summary",
         }
       );
 
-      const analysisRaw = await analysisResp.text();
-      if (!analysisResp.ok) {
-        console.error("Analysis failed:", analysisRaw);
-        throw new Error("Analysis request failed");
+      if (!analysisResp.ok || !analysisResp.data) {
+        console.error("Analysis failed:", analysisResp.error);
+        throw new Error(analysisResp.error || "Analysis request failed");
       }
 
-      const analysisData = JSON.parse(analysisRaw);
+      const analysisData = analysisResp.data;
 
       // Step 4: Update contract with results
       const { contracts: currentContracts } = get();
@@ -212,25 +217,20 @@ export const createContractSlice: StateCreator<
 
     try {
       // Step 2: call your Django API
-      const response = await fetch(
-        `${BACKEND_BASE_URL}/contract-analysis/get_analysis/`,
+      const response = await apiPost<{ result: any }>(
+        "/contract-analysis/get_analysis/",
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            extract_id: contractId,
-            analysis_type: "summary",
-          }),
+          extract_id: contractId,
+          analysis_type: "summary",
         }
       );
 
-      if (!response.ok) {
-        const error = await response.json();
-        console.error("Backend error:", error);
-        throw new Error(error.error || "Analysis request failed");
+      if (!response.ok || !response.data) {
+        console.error("Backend error:", response.error);
+        throw new Error(response.error || "Analysis request failed");
       }
 
-      const data = await response.json();
+      const data = response.data;
 
       // Step 3: update the contract with the backend result
       const { contracts: currentContracts } = get();
@@ -240,7 +240,7 @@ export const createContractSlice: StateCreator<
               ...c,
               status: "completed" as const,
               analyzed: true,
-              summary: data.result,
+              summary: data.result || data,
             }
           : c
       );
@@ -286,29 +286,24 @@ export const createContractSlice: StateCreator<
   // Generate review
   handleGenerateReview: async (contractId: string) => {
     try {
-      const response = await fetch(
-        `${BACKEND_BASE_URL}/contract-analysis/get_analysis/`,
+      const response = await apiPost<{ result: any }>(
+        "/contract-analysis/get_analysis/",
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            extract_id: contractId,
-            analysis_type: "review",
-          }),
+          extract_id: contractId,
+          analysis_type: "review",
         }
       );
 
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Failed to generate review");
+      if (!response.ok || !response.data) {
+        throw new Error(response.error || "Failed to generate review");
       }
 
-      const data = await response.json();
+      const data = response.data;
 
       const { contracts } = get();
       const updatedContracts = contracts.map((c) =>
         c.id === contractId
-          ? { ...c, hasReview: true, riskAssessment: data.result }
+          ? { ...c, hasReview: true, riskAssessment: data.result || data }
           : c
       );
       set({ contracts: updatedContracts });
@@ -325,26 +320,22 @@ export const createContractSlice: StateCreator<
   // Unlock comparison
   handleUnlockComparison: async (contractId1: string, contractId2: string) => {
     try {
-      const response = await fetch(
-        `${BACKEND_BASE_URL}/contract-analysis/get_comparison/`,
+      const response = await apiPost<{ result: any }>(
+        "/contract-analysis/get_comparison/",
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            extract_1_id: contractId1,
-            extract_2_id: contractId2,
-          }),
+          extract_1_id: contractId1,
+          extract_2_id: contractId2,
         }
       );
 
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Failed to generate comparison");
+      if (!response.ok || !response.data) {
+        throw new Error(response.error || "Failed to generate comparison");
       }
 
-      const data = await response.json();
+      const data = response.data;
 
       const { contracts } = get();
+      const comparisonResult = data.result || data;
       const updatedContracts = contracts.map((c) => {
         if (c.id === contractId1) {
           return {
@@ -352,7 +343,7 @@ export const createContractSlice: StateCreator<
             comparedWith: [...(c.comparedWith || []), contractId2],
             comparisons: {
               ...(c.comparisons || {}),
-              [contractId2]: data.result,
+              [contractId2]: comparisonResult,
             },
           };
         }
@@ -362,7 +353,7 @@ export const createContractSlice: StateCreator<
             comparedWith: [...(c.comparedWith || []), contractId1],
             comparisons: {
               ...(c.comparisons || {}),
-              [contractId1]: data.result,
+              [contractId1]: comparisonResult,
             },
           };
         }

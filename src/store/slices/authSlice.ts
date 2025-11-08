@@ -1,4 +1,15 @@
 import type { StateCreator } from "zustand";
+import {
+  storeToken,
+  getToken,
+  removeToken,
+  storeUser,
+  getUser,
+  removeUser,
+  clearAuth,
+  type StoredUser,
+} from "../../utils/tokenStorage";
+import { apiGet, apiPost } from "../../utils/apiClient";
 
 export interface User {
   id: string;
@@ -9,7 +20,8 @@ export interface User {
 export interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
-  login: (user: User) => void;
+  isAuthLoading: boolean;
+  login: (user: User, token?: string) => void;
   logout: () => void;
   updateProfile: (name: string, email: string) => void;
   handleLogin: () => void;
@@ -19,31 +31,44 @@ export interface AuthState {
     navigate: (path: string) => void
   ) => void;
   handleUpdateProfile: (name: string, email: string) => void;
+  handleBasicLogin: (email: string, password: string) => boolean;
   initializeAuth: (navigate: (path: string) => void) => Promise<void>;
 }
 
 export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
   user: null,
   isAuthenticated: false,
-  login: (user) => {
+  isAuthLoading: true,
+  login: (user, token?) => {
     set({ user, isAuthenticated: true });
-    localStorage.setItem("legalens_user", JSON.stringify(user));
+    storeUser(user);
+    if (token) {
+      storeToken(token);
+    }
   },
   logout: () => {
     set({ user: null, isAuthenticated: false });
-    localStorage.removeItem("legalens_user");
+    clearAuth();
   },
   updateProfile: (name, email) => {
     const currentUser = get().user;
     if (currentUser) {
       const updatedUser = { ...currentUser, name, email };
       set({ user: updatedUser });
-      localStorage.setItem("legalens_user", JSON.stringify(updatedUser));
+      storeUser(updatedUser);
     }
   },
   handleLogin: () => {
-    // Use AWS Cognito for both localhost and production
-    window.location.href = "https://api.legalens.org/account-service/userLogin";
+    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+
+    if (isBasicAuth) {
+      // Basic auth mode - redirect to login page
+      window.location.href = "/login";
+    } else {
+      // Cognito login
+      window.location.href =
+        "https://api.legalens.org/account-service/userLogin";
+    }
   },
   handleLogout: (setContracts, navigate) => {
     get().logout();
@@ -57,36 +82,56 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     get().updateProfile(name, email);
   },
   handleLoginWithNavigate: (navigate) => {
-    // Use AWS Cognito for both localhost and production
-    window.location.href = "https://api.legalens.org/account-service/userLogin";
+    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+
+    if (isBasicAuth) {
+      // Basic auth mode - use React Router navigation
+      navigate("/login");
+    } else {
+      // Cognito login
+      window.location.href =
+        "https://api.legalens.org/account-service/userLogin";
+    }
+  },
+  handleBasicLogin: (email, password) => {
+    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+    if (!isBasicAuth) return false;
+
+    if (email === "admin" && password === "admin") {
+      const adminUser = {
+        id: "admin",
+        email: "admin@local",
+        name: "Admin User",
+      };
+      const basicToken = "basic_auth_token";
+      get().login(adminUser, basicToken);
+      return true;
+    }
+    return false;
   },
   initializeAuth: async (navigate) => {
-    const storedUser = localStorage.getItem("legalens_user");
+    set({ isAuthLoading: true });
+    
+    // Check if we have user stored (session-based auth)
+    const storedUser = getUser();
+
     if (storedUser) {
-      get().login(JSON.parse(storedUser));
+      // We have user info, assume session is still valid
+      // The session will be validated on API calls
+      get().login(storedUser);
+      set({ isAuthLoading: false });
       return;
     }
 
-    // Check with backend for authenticated session (works for both localhost and production)
-    try {
-      const response = await fetch(
-        `${
-          (import.meta as any).env?.VITE_BACKEND_BASE_URL ||
-          "https://api.legalens.org"
-        }/account-service/session`,
-        {
-          credentials: "include", // sends JSESSIONID
-        }
-      );
-      const data = response.ok ? await response.json() : null;
-      if (data?.user) {
-        get().login(data.user);
-        navigate("/dashboard");
-      } else {
-        navigate("/");
-      }
-    } catch {
+    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+
+    if (isBasicAuth) {
+      // Basic auth mode - stay on home page, user needs to login manually
+      set({ isAuthLoading: false });
       navigate("/");
+    } else {
+      // No stored user - session will be checked via API call
+      set({ isAuthLoading: false });
     }
   },
 });

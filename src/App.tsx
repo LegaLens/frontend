@@ -4,7 +4,6 @@ import {
   Routes,
   Route,
   useNavigate,
-  useLocation,
   Navigate,
 } from "react-router-dom";
 import { Home } from "./components/Home";
@@ -14,7 +13,7 @@ import { Toaster } from "./components/ui/sonner";
 import { useAuth, useContract } from "./store";
 import type { User } from "./store/slices/authSlice";
 import type { Contract } from "./store/slices/contractSlice";
-import { BACKEND_BASE_URL } from "./store/slices/contractSlice";
+import { apiGet, apiPost } from "./utils/apiClient";
 
 // Types
 export type { User, Contract };
@@ -33,6 +32,8 @@ function AppRoutes() {
   // State management
   const {
     user,
+    isAuthLoading,
+    login,
     handleLogin,
     handleLogout,
     handleUpdateProfile,
@@ -54,14 +55,30 @@ function AppRoutes() {
   } = useContract();
 
   const navigate = useNavigate();
-  const location = useLocation();
 
+  // Check for authenticated session on mount
   useEffect(() => {
     const init = async () => {
+      // First, try to get user from session (backend handles OAuth)
+      try {
+        console.log("[Auth] Checking for authenticated session...");
+        const response = await apiGet<User>("/account-service/user");
+        
+        if (response.ok && response.data) {
+          console.log("[Auth] Found authenticated session, user:", response.data.email);
+          // User is authenticated via session, store user info locally
+          login(response.data);
+          return;
+        }
+      } catch (error) {
+        console.log("[Auth] No authenticated session found");
+      }
+      
+      // Fall back to checking localStorage
       await initializeAuth(navigate);
     };
     init();
-  }, [initializeAuth, navigate]);
+  }, [initializeAuth, navigate, login]);
 
   // Load contracts from localStorage on mount
   useEffect(() => {
@@ -74,6 +91,18 @@ function AppRoutes() {
   const onViewAnalysis = (contract: Contract) =>
     handleViewAnalysis(contract, navigate);
 
+  // Show loading screen while auth is initializing
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
+          <p className="text-stone-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-stone-50">
       <Toaster />
@@ -83,15 +112,19 @@ function AppRoutes() {
         <Route
           path="/"
           element={
-            <Home
-              onGetStarted={() => handleLoginWithNavigate(navigate)}
-              onLogin={() => handleLoginWithNavigate(navigate)}
-            />
+            user ? (
+              <Navigate to="/dashboard" replace />
+            ) : (
+              <Home
+                onGetStarted={() => handleLoginWithNavigate(navigate)}
+                onLogin={() => handleLoginWithNavigate(navigate)}
+              />
+            )
           }
         />
         <Route
           path="/auth/callback"
-          element={<AuthCallback onLogin={handleLogin} />}
+          element={<AuthCallback onLogin={login} />}
         />
 
         {/* Protected */}
@@ -137,34 +170,45 @@ function AppRoutes() {
   );
 }
 
-function AuthCallback({ onLogin }: { onLogin: (user: User) => void }) {
+function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => void }) {
   const navigate = useNavigate();
+  const [status, setStatus] = useState<string>("Checking authentication...");
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code") || params.get("id_token");
+    // Backend now handles OAuth callback directly and redirects to /dashboard
+    // This component is kept for backwards compatibility
+    // Check if user is authenticated via session
+    const checkAuth = async () => {
+      try {
+        console.log("[AuthCallback] Checking for authenticated session...");
+        const response = await apiGet<User>("/account-service/user");
+        
+        if (response.ok && response.data) {
+          console.log("[AuthCallback] Found authenticated session, user:", response.data.email);
+          setStatus("Login successful! Redirecting...");
+          onLogin(response.data);
+          setTimeout(() => navigate("/dashboard", { replace: true }), 100);
+        } else {
+          console.error("[AuthCallback] No authenticated session found");
+          setStatus("Authentication failed. Redirecting to login...");
+          setTimeout(() => navigate("/"), 2000);
+        }
+      } catch (error) {
+        console.error("[AuthCallback] Error checking authentication:", error);
+        setStatus("Authentication error. Redirecting to login...");
+        setTimeout(() => navigate("/"), 2000);
+      }
+    };
 
-    if (!code) {
-      navigate("/");
-      return;
-    }
-
-    // Step: Exchange Cognito token/code for user info
-    fetch(`${BACKEND_BASE_URL}/account-service/verify_token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: code }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        localStorage.setItem("legalens_user", JSON.stringify(data.user));
-        onLogin(data.user);
-        navigate("/dashboard");
-      })
-      .catch(() => {
-        navigate("/");
-      });
+    checkAuth();
   }, [navigate, onLogin]);
 
-  return <p>Authenticating...</p>;
+  return (
+    <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+      <div className="text-center max-w-md">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
+        <p className="text-stone-600 mb-2">{status}</p>
+      </div>
+    </div>
+  );
 }
