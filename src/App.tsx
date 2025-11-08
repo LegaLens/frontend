@@ -57,28 +57,31 @@ function AppRoutes() {
   const navigate = useNavigate();
 
   // Check for authenticated session on mount
+  // Check for authenticated Cognito session on mount
   useEffect(() => {
     const init = async () => {
-      // First, try to get user from session (backend handles OAuth)
       try {
-        console.log("[Auth] Checking for authenticated session...");
-        const response = await apiGet<User>("/account-service/user");
-        
-        if (response.ok && response.data) {
-          console.log("[Auth] Found authenticated session, user:", response.data.email);
-          // User is authenticated via session, store user info locally
-          login(response.data);
+        console.log("[Auth] Checking Cognito session at api.legalens.org...");
+        const response = await apiGet<{ user?: User }>(`${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/session`);
+
+        if (response.ok && response.data?.user) {
+          console.log("[Auth] Found authenticated session, user:", response.data.user.email);
+          login(response.data.user);
           return;
+        } else {
+          console.log("[Auth] No valid session found, checking local storage...");
+          await initializeAuth(navigate); 
         }
       } catch (error) {
-        console.log("[Auth] No authenticated session found");
+        console.error("[Auth] Error checking Cognito session:", error);
+        await initializeAuth(navigate);
       }
-      
-      // Fall back to checking localStorage
-      await initializeAuth(navigate);
     };
+
+    // Run right away when user lands on dashboard
     init();
-  }, [initializeAuth, navigate, login]);
+  }, [login, initializeAuth, navigate]);
+
 
   // Load contracts from localStorage on mount
   useEffect(() => {
@@ -172,22 +175,25 @@ function AppRoutes() {
 
 function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => void }) {
   const navigate = useNavigate();
-  const [status, setStatus] = useState<string>("Checking authentication...");
+  const [status, setStatus] = useState("Checking authentication...");
 
   useEffect(() => {
-    // Backend now handles OAuth callback directly and redirects to /dashboard
-    // This component is kept for backwards compatibility
-    // Check if user is authenticated via session
     const checkAuth = async () => {
       try {
         console.log("[AuthCallback] Checking for authenticated session...");
-        const response = await apiGet<User>("/account-service/user");
-        
-        if (response.ok && response.data) {
-          console.log("[AuthCallback] Found authenticated session, user:", response.data.email);
+        const response = await apiGet<{ user?: User }>(
+          `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/session`
+        );
+
+        if (response.ok && response.data?.user) {
+          const user = response.data.user;
+          console.log("[AuthCallback] Found authenticated session, user:", user.email);
           setStatus("Login successful! Redirecting...");
-          onLogin(response.data);
-          setTimeout(() => navigate("/dashboard", { replace: true }), 100);
+          onLogin(user);
+          setTimeout(
+            () => navigate("/dashboard", { replace: true }),
+            100
+          );
         } else {
           console.error("[AuthCallback] No authenticated session found");
           setStatus("Authentication failed. Redirecting to login...");
