@@ -86,7 +86,7 @@ export function Dashboard({
             >
               <DialogTrigger asChild>
                 <button
-                  className="text-right hover:bg-stone-100 rounded-lg px-3 py-2 transition-colors"
+                  className="text-right hover:bg-stone-100 rounded-lg px-3 py-2 transition-colors cursor-pointer"
                   onClick={() => {
                     setEditName(user?.name || "");
                     setEditEmail(user?.email || "");
@@ -135,19 +135,20 @@ export function Dashboard({
                   <Button
                     variant="outline"
                     onClick={() => setProfileDialogOpen(false)}
+                    className="bg-teal-600 hover:bg-teal-700 cursor-pointer"
                   >
                     Cancel
                   </Button>
                   <Button
                     onClick={() => handleSaveProfile(onUpdateProfile)}
-                    className="bg-teal-600 hover:bg-teal-700"
+                    className="bg-teal-600 hover:bg-teal-700 cursor-pointer"
                   >
                     Save Changes
                   </Button>
                 </div>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" size="sm" onClick={onLogout}>
+            <Button variant="outline" size="sm" onClick={onLogout} className="cursor-pointer">
               <LogOut className="h-4 w-4 mr-2" />
               Logout
             </Button>
@@ -180,7 +181,7 @@ export function Dashboard({
             </p>
             <Button
               onClick={() => fileInputRef.current?.click()}
-              className="bg-teal-600 hover:bg-teal-700"
+              className="bg-teal-600 hover:bg-teal-700 cursor-pointer"
             >
               Choose File
             </Button>

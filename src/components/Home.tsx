@@ -32,7 +32,7 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
             </span>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onLogin}>
+            <Button variant="ghost" onClick={onLogin} className="cursor-pointer">
               Log In
             </Button>
             <Button onClick={onGetStarted}>Get Started</Button>
@@ -402,7 +402,7 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
             <div className="text-center mt-8">
               <Button
                 size="lg"
-                className="bg-teal-600 hover:bg-teal-700 shadow-lg"
+                className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
                 onClick={onGetStarted}
               >
                 Get Started Free
@@ -427,7 +427,7 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
           </p>
           <Button
             size="lg"
-            className="bg-white text-teal-700 hover:bg-amber-50 shadow-lg"
+            className="bg-white text-teal-700 hover:bg-amber-50 shadow-lg cursor-pointer"
             onClick={onGetStarted}
           >
             Get Started Free
