@@ -1,16 +1,14 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import { createAuthSlice } from "./slices/authSlice";
 import { createUiSlice } from "./slices/uiSlice";
 import { createDashboardSlice } from "./slices/dashboardSlice";
 import { createContractSlice } from "./slices/contractSlice";
-import type { AuthState } from "./slices/authSlice";
 import type { UiState } from "./slices/uiSlice";
 import type { DashboardState } from "./slices/dashboardSlice";
 import type { ContractState } from "./slices/contractSlice";
 
 // Combined store interface
-interface AppStore extends AuthState, UiState, DashboardState, ContractState {
+interface AppStore extends UiState, DashboardState, ContractState {
   // Add more slices here as needed
 }
 
@@ -18,7 +16,6 @@ interface AppStore extends AuthState, UiState, DashboardState, ContractState {
 export const useAppStore = create<AppStore>()(
   devtools(
     (...a) => ({
-      ...createAuthSlice(...a),
       ...createUiSlice(...a),
       ...createDashboardSlice(...a),
       ...createContractSlice(...a),
@@ -28,37 +25,6 @@ export const useAppStore = create<AppStore>()(
     }
   )
 );
-
-// Export individual hooks for convenience
-export const useAuth = () => {
-  const user = useAppStore((state) => state.user);
-  const isAuthenticated = useAppStore((state) => state.isAuthenticated);
-  const isAuthLoading = useAppStore((state) => state.isAuthLoading);
-  const login = useAppStore((state) => state.login);
-  const logout = useAppStore((state) => state.logout);
-  const updateProfile = useAppStore((state) => state.updateProfile);
-  const handleLogin = useAppStore((state) => state.handleLogin);
-  const handleLogout = useAppStore((state) => state.handleLogout);
-  const handleUpdateProfile = useAppStore((state) => state.handleUpdateProfile);
-  const handleLoginWithNavigate = useAppStore(
-    (state) => state.handleLoginWithNavigate
-  );
-  const initializeAuth = useAppStore((state) => state.initializeAuth);
-
-  return {
-    user,
-    isAuthenticated,
-    isAuthLoading,
-    login,
-    logout,
-    updateProfile,
-    handleLogin,
-    handleLogout,
-    handleUpdateProfile,
-    handleLoginWithNavigate,
-    initializeAuth,
-  };
-};
 
 export const useUI = () =>
   useAppStore((state) => ({
@@ -151,4 +117,4 @@ export const useContract = () => {
 };
 
 // Export types
-export type { AppStore, AuthState, UiState, DashboardState, ContractState };
+export type { AppStore, UiState, DashboardState, ContractState };

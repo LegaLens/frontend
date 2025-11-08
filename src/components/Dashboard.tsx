@@ -10,9 +10,9 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import type { User, Contract } from "../App";
+import type { Contract } from "../App";
 import { ScaleIcon } from "./ScaleIcon";
-import { useAuth, useDashboard } from "../store";
+import { useDashboard } from "../store";
 import {
   Dialog,
   DialogContent,
@@ -41,7 +41,6 @@ export function Dashboard({
   onAnalyzeContract,
   onViewAnalysis,
 }: DashboardProps) {
-  const { user } = useAuth();
   const {
     dragActive,
     profileDialogOpen,
@@ -58,9 +57,9 @@ export function Dashboard({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setEditName(user?.name || "");
-    setEditEmail(user?.email || "");
-  }, [user, setEditName, setEditEmail]);
+    setEditName("Guest User");
+    setEditEmail("guest@example.com");
+  }, [setEditName, setEditEmail]);
 
   const completedContracts = contracts.filter(
     (c) => c.status === "completed" && c.analyzed
@@ -88,15 +87,15 @@ export function Dashboard({
                 <button
                   className="text-right hover:bg-stone-100 rounded-lg px-3 py-2 transition-colors cursor-pointer"
                   onClick={() => {
-                    setEditName(user?.name || "");
-                    setEditEmail(user?.email || "");
+                    setEditName("Guest User");
+                    setEditEmail("guest@example.com");
                   }}
                 >
                   <div className="flex items-center gap-2">
                     <div className="text-right">
-                      <div className="text-sm text-stone-900">{user?.name}</div>
+                      <div className="text-sm text-stone-900">Guest User</div>
                       <div className="text-xs text-stone-500">
-                        {user?.email}
+                        guest@example.com
                       </div>
                     </div>
                     <UserIcon className="h-4 w-4 text-stone-400" />
@@ -148,9 +147,14 @@ export function Dashboard({
                 </div>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" size="sm" onClick={onLogout} className="cursor-pointer">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onLogout}
+              className="cursor-pointer"
+            >
               <LogOut className="h-4 w-4 mr-2" />
-              Logout
+              Clear Data
             </Button>
           </div>
         </div>

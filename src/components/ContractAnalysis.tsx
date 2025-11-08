@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 import type { Contract } from "../App";
 import { ScaleIcon } from "./ScaleIcon";
-import { useAuth, useContract } from "../store";
+import { useContract } from "../store";
 
 type ContractAnalysisProps = {
   contract: Contract;
@@ -36,7 +36,6 @@ export function ContractAnalysis({
   contracts,
   onBack,
 }: ContractAnalysisProps) {
-  const { user } = useAuth();
   const {
     activeTab,
     comparisonContract,
@@ -81,7 +80,12 @@ export function ContractAnalysis({
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="sm" onClick={onBack} className="cursor-pointer">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onBack}
+                className="cursor-pointer"
+              >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
               </Button>
@@ -101,9 +105,7 @@ export function ContractAnalysis({
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-stone-600">
-                Signed in as {user?.name}
-              </span>
+              <span className="text-sm text-stone-600">Guest User</span>
             </div>
           </div>
         </div>
@@ -121,19 +123,19 @@ export function ContractAnalysis({
           </div>
           <ScrollArea className="flex-1 p-6 bg-white">
             <div className="prose prose-stone max-w-none">
-              {contract.fileContent
-                ? contract.fileContent
-                    .split(/\n\s*\n/)
-                    .map((para, i) => (
-                      <p
-                        key={i}
-                        className="text-[15px] text-stone-800 leading-7 mb-4 indent-8"
-                        style={{ textAlign: "justify" }}
-                      >
-                        {para.trim()}
-                      </p>
-                    ))
-                : <p className="text-stone-500">Contract content not available</p>}
+              {contract.fileContent ? (
+                contract.fileContent.split(/\n\s*\n/).map((para, i) => (
+                  <p
+                    key={i}
+                    className="text-[15px] text-stone-800 leading-7 mb-4 indent-8"
+                    style={{ textAlign: "justify" }}
+                  >
+                    {para.trim()}
+                  </p>
+                ))
+              ) : (
+                <p className="text-stone-500">Contract content not available</p>
+              )}
             </div>
           </ScrollArea>
         </div>
@@ -147,8 +149,8 @@ export function ContractAnalysis({
           >
             <div className="border-b border-stone-200 bg-white px-6 py-3">
               <TabsList className="w-full bg-stone-100 p-1 rounded-xl">
-                <TabsTrigger 
-                  value="summary" 
+                <TabsTrigger
+                  value="summary"
                   className="flex-1 data-[state=active]:bg-white data-[state=active]:text-teal-700 data-[state=active]:shadow-sm rounded-lg transition-all py-2 px-2 text-xs cursor-pointer"
                 >
                   <Sparkles className="h-3 w-3 mr-1 shrink-0" />
@@ -160,8 +162,8 @@ export function ContractAnalysis({
                     Free
                   </Badge>
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="summary" 
+                <TabsTrigger
+                  value="summary"
                   className="flex-1 data-[state=active]:bg-white data-[state=active]:text-teal-700 data-[state=active]:shadow-sm rounded-lg transition-all py-2 px-2 text-xs cursor-pointer"
                 >
                   <ShieldAlert className="h-3 w-3 mr-1 shrink-0" />
@@ -182,8 +184,8 @@ export function ContractAnalysis({
                     </Badge>
                   )}
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="summary" 
+                <TabsTrigger
+                  value="summary"
                   className="flex-1 data-[state=active]:bg-white data-[state=active]:text-teal-700 data-[state=active]:shadow-sm rounded-lg transition-all py-2 px-2 text-xs cursor-pointer"
                 >
                   <ArrowLeftRight className="h-3 w-3 mr-1 shrink-0" />

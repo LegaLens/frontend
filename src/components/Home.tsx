@@ -32,8 +32,12 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
             </span>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onLogin} className="cursor-pointer">
-              Log In
+            <Button
+              variant="ghost"
+              onClick={onLogin}
+              className="cursor-pointer"
+            >
+              Try Demo
             </Button>
             <Button onClick={onGetStarted}>Get Started</Button>
           </div>

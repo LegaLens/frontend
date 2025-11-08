@@ -114,20 +114,13 @@ export const createContractSlice: StateCreator<
 
     try {
       // Step 1: Upload contract
-      // Note: FormData uploads need special handling - use raw fetch but with token
-      const token = (await import("../../utils/tokenStorage")).getToken();
       const headers: HeadersInit = {
         "X-Cognito-User": userId || "guest_user",
       };
-      
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
       const response = await fetch(`${UPLOAD_CONTRACT_API}/contract/upload`, {
         method: "POST",
         headers,
-        credentials: token ? "same-origin" : "include",
         body: formData,
       });
 
