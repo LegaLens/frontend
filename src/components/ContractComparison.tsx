@@ -15,8 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import type { User, Contract } from "../App";
+import { toast } from "sonner";
+import type { Contract } from "../store/slices/contractSlice";
+import type { User } from "../store/slices/authSlice";
 import { ScaleIcon } from "./ScaleIcon";
+import { useAuth, useContract } from "../store";
 
 type ContractComparisonProps = {
   contracts: Contract[];
@@ -53,18 +56,6 @@ export function ContractComparison({
       salary: {
         winner: rate1 > rate2 ? 1 : rate2 > rate1 ? 2 : 0,
         difference: Math.abs(rate1 - rate2),
-      },
-      riskLevel: {
-        winner:
-          !contract1.riskAssessment || !contract2.riskAssessment
-            ? 0
-            : contract1.riskAssessment.overallRisk === "low" &&
-              contract2.riskAssessment.overallRisk !== "low"
-            ? 1
-            : contract2.riskAssessment.overallRisk === "low" &&
-              contract1.riskAssessment.overallRisk !== "low"
-            ? 2
-            : 0,
       },
       recommendation:
         rate1 > rate2
@@ -267,56 +258,6 @@ export function ContractComparison({
                   <div>{contract2.summary?.noticePeriod}</div>
                 </div>
               </div>
-
-              {/* Risk Level */}
-              {contract1.riskAssessment && contract2.riskAssessment && (
-                <div className="grid grid-cols-2 divide-x border-t bg-slate-50">
-                  <div className="p-6">
-                    <div className="text-sm text-slate-500 mb-1">
-                      Risk Level
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="capitalize">
-                        {contract1.riskAssessment.overallRisk}
-                      </span>
-                      {comparison.riskLevel.winner === 1 && (
-                        <CheckCircle2
-                          className="h-5 w-5 text-teal-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                      {contract1.riskAssessment.overallRisk === "high" && (
-                        <AlertCircle
-                          className="h-5 w-5 text-red-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="p-6">
-                    <div className="text-sm text-slate-500 mb-1">
-                      Risk Level
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="capitalize">
-                        {contract2.riskAssessment.overallRisk}
-                      </span>
-                      {comparison.riskLevel.winner === 2 && (
-                        <CheckCircle2
-                          className="h-5 w-5 text-teal-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                      {contract2.riskAssessment.overallRisk === "high" && (
-                        <AlertCircle
-                          className="h-5 w-5 text-red-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Pros and Cons */}
@@ -355,13 +296,11 @@ export function ContractComparison({
                     <span>Cons</span>
                   </div>
                   <ul className="space-y-2 text-sm">
-                    {contract1.riskAssessment?.issues
-                      .slice(0, 2)
-                      .map((issue, i) => (
-                        <li key={i} className="text-slate-700">
-                          • {issue.clause}: {issue.issue.substring(0, 60)}...
-                        </li>
-                      ))}
+                    {contract1.summary?.keyTerms.slice(2, 4).map((term, i) => (
+                      <li key={i} className="text-slate-700">
+                        • {term}
+                      </li>
+                    ))}
                   </ul>
                 </div>
               </div>
@@ -400,13 +339,11 @@ export function ContractComparison({
                     <span>Cons</span>
                   </div>
                   <ul className="space-y-2 text-sm">
-                    {contract2.riskAssessment?.issues
-                      .slice(0, 2)
-                      .map((issue, i) => (
-                        <li key={i} className="text-slate-700">
-                          • {issue.clause}: {issue.issue.substring(0, 60)}...
-                        </li>
-                      ))}
+                    {contract2.summary?.keyTerms.slice(2, 4).map((term, i) => (
+                      <li key={i} className="text-slate-700">
+                        • {term}
+                      </li>
+                    ))}
                   </ul>
                 </div>
               </div>

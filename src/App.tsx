@@ -63,17 +63,20 @@ function AppRoutes() {
       try {
         console.log("[Auth] Checking for authenticated session...");
         const response = await apiGet<User>("/account-service/session");
-        
+
         if (response.ok && response.data) {
           const userData = (response.data as any).user || response.data;
-          console.log("[Auth] Found authenticated session, user:", userData.email);
+          console.log(
+            "[Auth] Found authenticated session, user:",
+            userData.email
+          );
           login(userData);
           return;
         }
       } catch (error) {
         console.log("[Auth] No authenticated session found");
       }
-      
+
       // Fall back to checking localStorage
       await initializeAuth(navigate);
     };
@@ -127,8 +130,39 @@ function AppRoutes() {
           element={<AuthCallback onLogin={login} />}
         />
 
-        {/* Protected */}
+        {/* ONLY ENABLE THIS IN DEV */}
         <Route
+          path="/dashboard"
+          element={
+            <Dashboard
+              contracts={contracts}
+              onLogout={() => handleLogout(setContracts, navigate)}
+              onUpdateProfile={handleUpdateProfile}
+              onUploadContract={onUploadContract}
+              onAnalyzeContract={handleAnalyzeContract}
+              onViewAnalysis={onViewAnalysis}
+            />
+          }
+        />
+        <Route
+          path="/analysis/:id"
+          element={
+            selectedContract && (
+              <ContractAnalysis
+                contract={selectedContract}
+                contracts={contracts.filter(
+                  (c) =>
+                    c.status === "completed" && c.id !== selectedContract.id
+                )}
+                onBack={() => navigate("/dashboard")}
+              />
+            )
+          }
+        />
+        {/* ONLY ENABLE THIS IN DEV */}
+
+        {/* Protected */}
+        {/* <Route
           path="/dashboard"
           element={
             user ? (
@@ -144,7 +178,7 @@ function AppRoutes() {
               <Navigate to="/" replace />
             )
           }
-        />
+        /> */}
         <Route
           path="/analysis/:id"
           element={
@@ -170,7 +204,11 @@ function AppRoutes() {
   );
 }
 
-function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => void }) {
+function AuthCallback({
+  onLogin,
+}: {
+  onLogin: (user: User, token?: string) => void;
+}) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<string>("Checking authentication...");
 
@@ -182,9 +220,12 @@ function AuthCallback({ onLogin }: { onLogin: (user: User, token?: string) => vo
       try {
         console.log("[AuthCallback] Checking for authenticated session...");
         const response = await apiGet<User>("/account-service/user");
-        
+
         if (response.ok && response.data) {
-          console.log("[AuthCallback] Found authenticated session, user:", response.data.email);
+          console.log(
+            "[AuthCallback] Found authenticated session, user:",
+            response.data.email
+          );
           setStatus("Login successful! Redirecting...");
           onLogin(response.data);
           setTimeout(() => navigate("/dashboard", { replace: true }), 100);

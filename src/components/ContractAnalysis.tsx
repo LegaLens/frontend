@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "./ui/select";
 import { toast } from "sonner";
-import type { Contract } from "../App";
+import type { Contract } from "../store/slices/contractSlice";
 import { ScaleIcon } from "./ScaleIcon";
 import { useAuth, useContract } from "../store";
 
@@ -221,83 +221,89 @@ export function ContractAnalysis({
                 <div className="p-6 space-y-6">
                   {contract.summary ? (
                     <>
-                      {/* Key Information */}
-                      <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                        <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
-                          <Sparkles className="h-5 w-5 text-teal-600" />
-                          Key Information
-                        </h3>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <p className="text-xs text-stone-500 mb-1">
-                              Job Title
-                            </p>
-                            <p className="text-sm text-stone-900">
-                              {contract.summary.jobTitle}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-stone-500 mb-1">
-                              Employer
-                            </p>
-                            <p className="text-sm text-stone-900">
-                              {contract.summary.employer}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-stone-500 mb-1">
-                              Salary
-                            </p>
-                            <p className="text-sm text-stone-900">
-                              {contract.summary.salary}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-stone-500 mb-1">
-                              Working Hours
-                            </p>
-                            <p className="text-sm text-stone-900">
-                              {contract.summary.workingHours}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-stone-500 mb-1">
-                              Leave Days
-                            </p>
-                            <p className="text-sm text-stone-900">
-                              {contract.summary.leaveDays}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-xs text-stone-500 mb-1">
-                              Notice Period
-                            </p>
-                            <p className="text-sm text-stone-900">
-                              {contract.summary.noticePeriod}
-                            </p>
+                      {/* Parsed Clauses - Key Information */}
+                      {contract.parsedClauses &&
+                      contract.parsedClauses.length > 0 ? (
+                        <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+                          <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
+                            <Sparkles className="h-5 w-5 text-teal-600" />
+                            Key Contract Clauses
+                          </h3>
+                          <div className="space-y-4">
+                            {contract.parsedClauses.map((clause, index) => (
+                              <div
+                                key={index}
+                                className="border-b border-stone-100 pb-4 last:border-0 last:pb-0"
+                              >
+                                <p className="text-sm font-medium text-teal-700 mb-1">
+                                  {clause.section}
+                                </p>
+                                <p className="text-sm text-stone-700 leading-relaxed">
+                                  {clause.summary}
+                                </p>
+                              </div>
+                            ))}
                           </div>
                         </div>
-                      </div>
-
-                      {/* Key Terms */}
-                      <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                        <h3 className="text-lg mb-4 text-stone-900">
-                          Key Terms & Clauses
-                        </h3>
-                        <ul className="space-y-3">
-                          {contract.summary.keyTerms?.map((term, index) => (
-                            <li key={index} className="flex items-start gap-3">
-                              <CheckCircle2
-                                className="h-5 w-5 text-teal-600 shrink-0 mt-0.5"
-                                strokeWidth={2.5}
-                              />
-                              <span className="text-sm text-stone-700 leading-relaxed">
-                                {term}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                      ) : (
+                        /* Fallback to original Key Information if parsing fails */
+                        <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+                          <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
+                            <Sparkles className="h-5 w-5 text-teal-600" />
+                            Key Information
+                          </h3>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <p className="text-xs text-stone-500 mb-1">
+                                Job Title
+                              </p>
+                              <p className="text-sm text-stone-900">
+                                {contract.summary.jobTitle}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-stone-500 mb-1">
+                                Employer
+                              </p>
+                              <p className="text-sm text-stone-900">
+                                {contract.summary.employer}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-stone-500 mb-1">
+                                Salary
+                              </p>
+                              <p className="text-sm text-stone-900">
+                                {contract.summary.salary}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-stone-500 mb-1">
+                                Working Hours
+                              </p>
+                              <p className="text-sm text-stone-900">
+                                {contract.summary.workingHours}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-stone-500 mb-1">
+                                Leave Days
+                              </p>
+                              <p className="text-sm text-stone-900">
+                                {contract.summary.leaveDays}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-stone-500 mb-1">
+                                Notice Period
+                              </p>
+                              <p className="text-sm text-stone-900">
+                                {contract.summary.noticePeriod}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       {/* CTA for Review */}
                       {!contract.hasReview && (
@@ -343,86 +349,7 @@ export function ContractAnalysis({
             <TabsContent value="review" className="flex-1 overflow-hidden mt-0">
               <ScrollArea className="h-full">
                 <div className="p-6">
-                  {contract.hasReview &&
-                  contract.riskAssessment &&
-                  contract.riskAssessment.overallRisk ? (
-                    <div className="space-y-6">
-                      {/* Risk Overview */}
-                      <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="text-lg text-stone-900">
-                            Overall Risk Assessment
-                          </h3>
-                          <Badge
-                            className={
-                              contract.riskAssessment.overallRisk === "high"
-                                ? "bg-red-50 text-red-700 border-red-200"
-                                : contract.riskAssessment.overallRisk ===
-                                  "medium"
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : "bg-teal-50 text-teal-700 border-teal-200"
-                            }
-                          >
-                            {contract.riskAssessment.overallRisk.toUpperCase()}{" "}
-                            RISK
-                          </Badge>
-                        </div>
-                      </div>
-
-                      {/* Issues */}
-                      <div className="space-y-4">
-                        {contract.riskAssessment.issues?.map((issue, index) => (
-                          <div
-                            key={index}
-                            className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm"
-                          >
-                            <div className="flex items-start gap-3 mb-3">
-                              <AlertCircle
-                                className={`h-5 w-5 shrink-0 mt-0.5 ${
-                                  issue.severity === "high"
-                                    ? "text-red-600"
-                                    : issue.severity === "medium"
-                                    ? "text-amber-600"
-                                    : "text-teal-600"
-                                }`}
-                                strokeWidth={2.5}
-                              />
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <h4 className="text-stone-900">
-                                    {issue.clause}
-                                  </h4>
-                                  <Badge
-                                    variant="secondary"
-                                    className={
-                                      issue.severity === "high"
-                                        ? "bg-red-50 text-red-700 border-red-200"
-                                        : issue.severity === "medium"
-                                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                                        : "bg-teal-50 text-teal-700 border-teal-200"
-                                    }
-                                  >
-                                    {issue.severity}
-                                  </Badge>
-                                </div>
-                                <p className="text-sm text-stone-600 mb-3 leading-relaxed">
-                                  {issue.issue}
-                                </p>
-                                <div className="bg-teal-50 border border-teal-200 rounded-xl p-3">
-                                  <p className="text-xs text-teal-900 mb-1">
-                                    💡 Suggestion
-                                  </p>
-                                  <p className="text-sm text-teal-800 leading-relaxed">
-                                    {issue.suggestion}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : contract.hasReview && !contract.riskAssessment ? (
+                  {contract.hasReview ? (
                     <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">
                       <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
                         <Sparkles
@@ -478,7 +405,7 @@ export function ContractAnalysis({
                       </div>
 
                       {/* Unlock Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
+                      <div className="inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
                         <div className="text-center max-w-md mx-auto p-8">
                           <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
                             <Lock
@@ -548,7 +475,7 @@ export function ContractAnalysis({
                       </div>
 
                       {/* Unlock Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
+                      <div className="inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
                         <div className="text-center max-w-md mx-auto p-8">
                           <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
                             <Lock

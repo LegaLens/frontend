@@ -1,6 +1,58 @@
 import type { StateCreator } from "zustand";
 import { apiPost, apiGet } from "../../utils/apiClient";
 
+// Clause type for parsed contract summary
+export type Clause = {
+  section: string;
+  summary: string;
+};
+
+// Helper function to parse contract clauses
+export function parseContractClauses(input: string): Clause[] {
+  // Remove escaped quotes at the beginning and end if present
+  let cleanInput = input.trim();
+  if (cleanInput.startsWith('\\"') && cleanInput.endsWith('\\"')) {
+    cleanInput = cleanInput.slice(2, -2);
+  } else if (cleanInput.startsWith('"') && cleanInput.endsWith('"')) {
+    cleanInput = cleanInput.slice(1, -1);
+  }
+
+  // Updated regex to match: [Section], Description text.;;
+  // Handles both quoted and unquoted descriptions
+  const regex = /\[([^\]]+)\],\s*(?:'([^']+)'|([^;]+))\.?\s*;;/g;
+  const clauses: Clause[] = [];
+
+  let match;
+  while ((match = regex.exec(cleanInput)) !== null) {
+    let section = match[1]?.trim();
+    // Get description from either quoted (match[2]) or unquoted (match[3]) capture group
+    let summary = (match[2] || match[3])?.trim();
+
+    if (section && summary) {
+      // Clean up section: remove quotes
+      section = section
+        .replace(/^['"]/, "") // Remove leading quote
+        .replace(/['"]$/, "") // Remove trailing quote
+        .trim();
+
+      // Clean up summary: remove leading/trailing brackets and quotes
+      summary = summary
+        .replace(/^\[['"]?/, "") // Remove [' or [" at start
+        .replace(/['"]?\]$/, "") // Remove '] or "] at end
+        .replace(/['"]\]?\\"?$/, "") // Remove trailing quotes and escaped quotes
+        .replace(/^\["?/, "") // Remove [" at start
+        .trim();
+
+      clauses.push({
+        section,
+        summary,
+      });
+    }
+  }
+
+  return clauses;
+}
+
 // Contract type definition
 export type Contract = {
   id: string;
@@ -18,16 +70,9 @@ export type Contract = {
     noticePeriod: string;
     keyTerms: string[];
   };
+  parsedClauses?: Clause[];
+  rawSummary?: string;
   hasReview?: boolean;
-  riskAssessment?: {
-    overallRisk: "low" | "medium" | "high";
-    issues: Array<{
-      severity: "low" | "medium" | "high";
-      clause: string;
-      issue: string;
-      suggestion: string;
-    }>;
-  };
   comparedWith?: string[];
   comparisons?: {
     [contractId: string]: { insights?: string[]; recommendation?: string };
@@ -119,7 +164,7 @@ export const createContractSlice: StateCreator<
       const headers: HeadersInit = {
         "X-Cognito-User": userId || "guest_user",
       };
-      
+
       if (token) {
         headers["Authorization"] = `Bearer ${token}`;
       }
@@ -177,6 +222,13 @@ export const createContractSlice: StateCreator<
 
       const analysisData = analysisResp.data;
 
+      // Parse the raw summary result into structured clauses
+      const rawSummary =
+        typeof analysisData.result === "string"
+          ? analysisData.result
+          : JSON.stringify(analysisData.result);
+      const parsedClauses = parseContractClauses(rawSummary);
+
       // Step 4: Update contract with results
       const { contracts: currentContracts } = get();
       const finalContracts = currentContracts.map((c) =>
@@ -185,6 +237,8 @@ export const createContractSlice: StateCreator<
               ...c,
               status: "completed" as const,
               analyzed: true,
+              rawSummary: rawSummary,
+              parsedClauses: parsedClauses,
               summary: analysisData.result,
             }
           : c
@@ -232,6 +286,15 @@ export const createContractSlice: StateCreator<
 
       const data = response.data;
 
+      // Parse the raw summary result into structured clauses
+      const rawSummary =
+        typeof data.result === "string"
+          ? data.result
+          : typeof data === "string"
+          ? data
+          : JSON.stringify(data.result || data);
+      const parsedClauses = parseContractClauses(rawSummary);
+
       // Step 3: update the contract with the backend result
       const { contracts: currentContracts } = get();
       const completedContracts = currentContracts.map((c) =>
@@ -240,6 +303,8 @@ export const createContractSlice: StateCreator<
               ...c,
               status: "completed" as const,
               analyzed: true,
+              rawSummary: rawSummary,
+              parsedClauses: parsedClauses,
               summary: data.result || data,
             }
           : c
@@ -302,9 +367,7 @@ export const createContractSlice: StateCreator<
 
       const { contracts } = get();
       const updatedContracts = contracts.map((c) =>
-        c.id === contractId
-          ? { ...c, hasReview: true, riskAssessment: data.result || data }
-          : c
+        c.id === contractId ? { ...c, hasReview: true } : c
       );
       set({ contracts: updatedContracts });
       localStorage.setItem(

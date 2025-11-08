@@ -10,7 +10,8 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import type { User, Contract } from "../App";
+import type { User } from "../store/slices/authSlice";
+import type { Contract } from "../store/slices/contractSlice";
 import { ScaleIcon } from "./ScaleIcon";
 import { useAuth, useDashboard } from "../store";
 import {
@@ -148,7 +149,12 @@ export function Dashboard({
                 </div>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" size="sm" onClick={onLogout} className="cursor-pointer">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onLogout}
+              className="cursor-pointer"
+            >
               <LogOut className="h-4 w-4 mr-2" />
               Logout
             </Button>
