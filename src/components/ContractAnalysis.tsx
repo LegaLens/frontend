@@ -55,7 +55,6 @@ export function ContractAnalysis({
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [handledCheckout, setHandledCheckout] = useState(false);
   const local = localStorage.getItem("legalens_user");
-  const tokenStr = JSON.stringify(local);
 
   // If Stripe redirects back with ?checkout=success&contract_id=..., mark as unlocked
   useEffect(() => {
@@ -80,7 +79,7 @@ export function ContractAnalysis({
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
-          "X-User-Token": tokenStr ?? ""
+          "X-User-Token": local ?? ""
         },
         body: JSON.stringify({
           priceType: "unlock_review",
