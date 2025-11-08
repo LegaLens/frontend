@@ -15,18 +15,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import type { User, Contract } from "../App";
-import { ScaleIcon } from "./ScaleIcon";
+import type { Contract } from "../App";
 
 type ContractComparisonProps = {
   contracts: Contract[];
-  user: User | null;
   onBack: () => void;
 };
 
 export function ContractComparison({
   contracts,
-  user,
   onBack,
 }: ContractComparisonProps) {
   const [contract1Id, setContract1Id] = useState<string>("");

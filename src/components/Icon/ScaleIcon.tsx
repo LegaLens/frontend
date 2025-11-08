@@ -3,7 +3,7 @@ type ScaleIconProps = {
   size?: number;
 };
 
-export function ScaleIcon({ className = '', size = 24 }: ScaleIconProps) {
+export function ScaleIcon({ className = "", size = 24 }: ScaleIconProps) {
   return (
     <svg
       width={size}

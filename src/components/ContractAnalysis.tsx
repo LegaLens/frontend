@@ -22,7 +22,7 @@ import {
 } from "./ui/select";
 import { toast } from "sonner";
 import type { Contract } from "../App";
-import { ScaleIcon } from "./ScaleIcon";
+import { ScaleIcon } from "./Icon/ScaleIcon";
 import { useContract } from "../store";
 
 type ContractAnalysisProps = {
@@ -163,7 +163,7 @@ export function ContractAnalysis({
                   </Badge>
                 </TabsTrigger>
                 <TabsTrigger
-                  value="summary"
+                  value="review"
                   className="flex-1 data-[state=active]:bg-white data-[state=active]:text-teal-700 data-[state=active]:shadow-sm rounded-lg transition-all py-2 px-2 text-xs cursor-pointer"
                 >
                   <ShieldAlert className="h-3 w-3 mr-1 shrink-0" />
@@ -185,7 +185,7 @@ export function ContractAnalysis({
                   )}
                 </TabsTrigger>
                 <TabsTrigger
-                  value="summary"
+                  value="comparison"
                   className="flex-1 data-[state=active]:bg-white data-[state=active]:text-teal-700 data-[state=active]:shadow-sm rounded-lg transition-all py-2 px-2 text-xs cursor-pointer"
                 >
                   <ArrowLeftRight className="h-3 w-3 mr-1 shrink-0" />
@@ -475,7 +475,7 @@ export function ContractAnalysis({
                       </div>
 
                       {/* Unlock Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
+                      <div className="inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
                         <div className="text-center max-w-md mx-auto p-8">
                           <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
                             <Lock
@@ -545,7 +545,7 @@ export function ContractAnalysis({
                       </div>
 
                       {/* Unlock Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
+                      <div className="inset-0 bg-gradient-to-b from-stone-50/80 via-stone-50/95 to-stone-50 flex items-center justify-center">
                         <div className="text-center max-w-md mx-auto p-8">
                           <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
                             <Lock

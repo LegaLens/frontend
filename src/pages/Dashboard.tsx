@@ -9,9 +9,9 @@ import {
   FileCheck,
   User as UserIcon,
 } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button } from "../components/ui/button";
 import type { Contract } from "../App";
-import { ScaleIcon } from "./ScaleIcon";
+import { ScaleIcon } from "../components/Icon/ScaleIcon";
 import { useDashboard } from "../store";
 import {
   Dialog,
@@ -20,9 +20,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "./ui/dialog";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
+} from "../components/ui/dialog";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 
 type DashboardProps = {
   contracts: Contract[];

@@ -37,9 +37,6 @@ export type Contract = {
 // Constants from environment variables
 export const BACKEND_BASE_URL =
   import.meta.env.VITE_BACKEND_BASE_URL || "https://api.legalens.org";
-export const UPLOAD_CONTRACT_API =
-  import.meta.env.VITE_UPLOAD_CONTRACT_API ||
-  "https://api.legalens.org/upload-contract";
 
 export interface ContractState {
   // State
@@ -118,11 +115,14 @@ export const createContractSlice: StateCreator<
         "X-Cognito-User": userId || "guest_user",
       };
 
-      const response = await fetch(`${UPLOAD_CONTRACT_API}/contract/upload`, {
-        method: "POST",
-        headers,
-        body: formData,
-      });
+      const response = await fetch(
+        `${BACKEND_BASE_URL}/upload-contract/contract/upload`,
+        {
+          method: "POST",
+          headers,
+          body: formData,
+        }
+      );
 
       const raw = await response.text();
       if (!response.ok) {

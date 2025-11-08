@@ -2,7 +2,6 @@
 
 interface ImportMetaEnv {
   readonly VITE_BACKEND_BASE_URL: string;
-  readonly VITE_UPLOAD_CONTRACT_API: string;
   readonly VITE_DEV_MODE: string;
 }
 

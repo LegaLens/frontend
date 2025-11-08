@@ -7,8 +7,8 @@ import {
   Play,
   FileText,
 } from "lucide-react";
-import { Button } from "./ui/button";
-import { ScaleIcon } from "./ScaleIcon";
+import { Button } from "../components/ui/button";
+import { ScaleIcon } from "../components/Icon/ScaleIcon";
 
 type HomeProps = {
   onGetStarted: () => void;

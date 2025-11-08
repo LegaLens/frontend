@@ -6,8 +6,8 @@ import {
   useNavigate,
   Navigate,
 } from "react-router-dom";
-import { Home } from "./components/Home";
-import { Dashboard } from "./components/Dashboard";
+import { Home } from "./pages/Home";
+import { Dashboard } from "./pages/Dashboard";
 import { ContractAnalysis } from "./components/ContractAnalysis";
 import { Toaster } from "./components/ui/sonner";
 import { useContract } from "./store";
