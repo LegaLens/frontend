@@ -29,7 +29,6 @@ build:
     expire_in: 1 hour
   only:
     - main
-    - stripeFINAL
 
 deploy:
   stage: deploy
@@ -53,4 +52,3 @@ deploy:
   when: manual
   only:
     - main
-    - stripeFINAL
