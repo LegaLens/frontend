@@ -61,9 +61,6 @@ export function ContractAnalysis({
   const contract =
     storeContracts.find((c) => c.id === initialContract.id) || initialContract;
 
-  const handleUnlockReview = () => {
-    toast.success("Payment successful! Review and Comparison unlocked.");
-    storeHandleUnlockReview(contract.id);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [handledCheckout, setHandledCheckout] = useState(false);
   const local = localStorage.getItem("legalens_user");
@@ -872,4 +869,4 @@ export function ContractAnalysis({
       </div>
     </div>
   );
-}
+};
