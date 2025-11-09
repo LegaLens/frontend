@@ -1,11 +1,5 @@
 import { useState } from "react";
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  CheckCircle2,
-  AlertCircle,
-  Info,
-} from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, CheckCircle2, Info } from "lucide-react";
 import { Button } from "./ui/button";
 import { Alert, AlertDescription } from "./ui/alert";
 import {
@@ -15,8 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import type { User, Contract } from "../App";
-import { ScaleIcon } from "./ScaleIcon";
+import { toast } from "sonner";
+import type { Contract } from "../store/slices/contractSlice";
+import type { User } from "../store/slices/authSlice";
+import { useContract } from "../store";
 
 type ContractComparisonProps = {
   contracts: Contract[];
@@ -31,55 +27,54 @@ export function ContractComparison({
 }: ContractComparisonProps) {
   const [contract1Id, setContract1Id] = useState<string>("");
   const [contract2Id, setContract2Id] = useState<string>("");
+  const [isGenerating, setIsGenerating] = useState(false);
 
-  const contract1 = contracts.find((c) => c.id === contract1Id);
-  const contract2 = contracts.find((c) => c.id === contract2Id);
+  const { handleUnlockComparison, contracts: storeContracts } = useContract();
+
+  // Use store contracts to get the latest state
+  const contract1 = storeContracts.find((c) => c.id === contract1Id);
+  const contract2 = storeContracts.find((c) => c.id === contract2Id);
 
   const showComparison = contract1 && contract2;
 
-  // Generate comparison insights
-  const getComparison = () => {
-    if (!contract1?.summary || !contract2?.summary) return null;
+  // Check if comparison already exists
+  const existingComparison = contract1?.comparisons?.[contract2Id];
+  const hasComparison =
+    existingComparison &&
+    existingComparison.parsedItems &&
+    existingComparison.parsedItems.length > 0;
 
-    const parseHourlyRate = (salary: string) => {
-      const match = salary.match(/\$(\d+)/);
-      return match ? parseInt(match[1] || "0", 10) : 0;
-    };
+  // Debug logging
+  console.log("ContractComparison Debug:", {
+    contract1Id,
+    contract2Id,
+    contract1Name: contract1?.name,
+    contract2Name: contract2?.name,
+    existingComparison,
+    parsedItemsLength: existingComparison?.parsedItems?.length,
+    hasComparison,
+    showComparison,
+  });
 
-    const rate1 = parseHourlyRate(contract1.summary.salary);
-    const rate2 = parseHourlyRate(contract2.summary.salary);
+  // Handle generating comparison
+  const handleGenerateComparison = async () => {
+    if (!contract1Id || !contract2Id || isGenerating) return;
 
-    return {
-      salary: {
-        winner: rate1 > rate2 ? 1 : rate2 > rate1 ? 2 : 0,
-        difference: Math.abs(rate1 - rate2),
-      },
-      riskLevel: {
-        winner:
-          !contract1.riskAssessment || !contract2.riskAssessment
-            ? 0
-            : contract1.riskAssessment.overallRisk === "low" &&
-              contract2.riskAssessment.overallRisk !== "low"
-            ? 1
-            : contract2.riskAssessment.overallRisk === "low" &&
-              contract1.riskAssessment.overallRisk !== "low"
-            ? 2
-            : 0,
-      },
-      recommendation:
-        rate1 > rate2
-          ? contract1.name
-          : rate2 > rate1
-          ? contract2.name
-          : "Both are similar",
-    };
+    setIsGenerating(true);
+    toast.success("Generating comparison...");
+
+    try {
+      await handleUnlockComparison(contract1Id, contract2Id);
+      toast.success("Comparison generated successfully!");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to generate comparison");
+    } finally {
+      setIsGenerating(false);
+    }
   };
-
-  const comparison = getComparison();
 
   return (
     <div className="min-h-screen bg-stone-50">
-      {/* Header */}
       <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
@@ -102,7 +97,6 @@ export function ContractComparison({
       </header>
 
       <div className="container mx-auto px-4 py-8 max-w-6xl">
-        {/* Contract Selection */}
         <div className="bg-white rounded-lg border p-8 mb-8">
           <h2 className="text-2xl mb-6">Select Contracts to Compare</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -146,274 +140,82 @@ export function ContractComparison({
               </Select>
             </div>
           </div>
+
+          {showComparison && !hasComparison && (
+            <div className="mt-6">
+              <Button
+                onClick={handleGenerateComparison}
+                size="lg"
+                className="w-full bg-teal-600 hover:bg-teal-700 shadow-lg"
+                disabled={isGenerating}
+              >
+                <ArrowLeftRight className="h-4 w-4 mr-2" />
+                {isGenerating
+                  ? "Generating Comparison..."
+                  : "Generate Detailed Comparison"}
+              </Button>
+            </div>
+          )}
         </div>
 
-        {showComparison && comparison && (
+        {showComparison && hasComparison && existingComparison?.parsedItems && (
           <>
-            {/* Recommendation */}
-            <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border border-green-200 p-8 mb-8">
-              <h2 className="text-2xl mb-4">Our Recommendation</h2>
-              <p className="text-lg mb-2">
-                Based on the analysis,{" "}
-                <strong>{comparison.recommendation}</strong> appears to be the
-                better option.
+            <div className="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-lg border border-teal-200 p-6 mb-8">
+              <div className="flex items-center gap-3 mb-2">
+                <CheckCircle2
+                  className="h-6 w-6 text-teal-600"
+                  strokeWidth={2.5}
+                />
+                <h2 className="text-xl text-stone-900">Comparison Complete</h2>
+              </div>
+              <p className="text-stone-600">
+                Below is a detailed side-by-side comparison of the two contracts
+                across key sections.
               </p>
-              {comparison.salary.difference > 0 && (
-                <p className="text-slate-600">
-                  The salary difference is ${comparison.salary.difference}/hour.
-                </p>
-              )}
             </div>
 
-            {/* Side-by-side Comparison */}
-            <div className="bg-white rounded-lg border overflow-hidden mb-8">
-              <div className="grid grid-cols-2 divide-x">
-                {/* Contract 1 Header */}
-                <div className="p-6 bg-blue-50">
-                  <h3 className="text-xl mb-2">{contract1.name}</h3>
-                  <p className="text-sm text-slate-600">
-                    {contract1.summary?.employer}
-                  </p>
-                </div>
-                {/* Contract 2 Header */}
-                <div className="p-6 bg-indigo-50">
-                  <h3 className="text-xl mb-2">{contract2.name}</h3>
-                  <p className="text-sm text-slate-600">
-                    {contract2.summary?.employer}
-                  </p>
-                </div>
-              </div>
-
-              {/* Job Title */}
-              <div className="grid grid-cols-2 divide-x border-t">
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">Job Title</div>
-                  <div>{contract1.summary?.jobTitle}</div>
-                </div>
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">Job Title</div>
-                  <div>{contract2.summary?.jobTitle}</div>
-                </div>
-              </div>
-
-              {/* Salary */}
-              <div className="grid grid-cols-2 divide-x border-t bg-slate-50">
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">Salary</div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">{contract1.summary?.salary}</span>
-                    {comparison.salary.winner === 1 && (
-                      <CheckCircle2
-                        className="h-5 w-5 text-teal-600"
-                        strokeWidth={2.5}
-                      />
-                    )}
+            <div className="space-y-6">
+              {existingComparison.parsedItems.map((item, index) => (
+                <div
+                  key={index}
+                  className="bg-white rounded-lg border shadow-sm overflow-hidden"
+                >
+                  <div className="bg-gradient-to-r from-stone-100 to-stone-50 px-6 py-4 border-b">
+                    <h3 className="text-lg text-stone-900 tracking-tight">
+                      {item.section}
+                    </h3>
                   </div>
-                </div>
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">Salary</div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">{contract2.summary?.salary}</span>
-                    {comparison.salary.winner === 2 && (
-                      <CheckCircle2
-                        className="h-5 w-5 text-teal-600"
-                        strokeWidth={2.5}
-                      />
-                    )}
-                  </div>
-                </div>
-              </div>
 
-              {/* Working Hours */}
-              <div className="grid grid-cols-2 divide-x border-t">
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">
-                    Working Hours
-                  </div>
-                  <div>{contract1.summary?.workingHours}</div>
-                </div>
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">
-                    Working Hours
-                  </div>
-                  <div>{contract2.summary?.workingHours}</div>
-                </div>
-              </div>
-
-              {/* Leave Days */}
-              <div className="grid grid-cols-2 divide-x border-t bg-slate-50">
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">Leave Days</div>
-                  <div>{contract1.summary?.leaveDays}</div>
-                </div>
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">Leave Days</div>
-                  <div>{contract2.summary?.leaveDays}</div>
-                </div>
-              </div>
-
-              {/* Notice Period */}
-              <div className="grid grid-cols-2 divide-x border-t">
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">
-                    Notice Period
-                  </div>
-                  <div>{contract1.summary?.noticePeriod}</div>
-                </div>
-                <div className="p-6">
-                  <div className="text-sm text-slate-500 mb-1">
-                    Notice Period
-                  </div>
-                  <div>{contract2.summary?.noticePeriod}</div>
-                </div>
-              </div>
-
-              {/* Risk Level */}
-              {contract1.riskAssessment && contract2.riskAssessment && (
-                <div className="grid grid-cols-2 divide-x border-t bg-slate-50">
-                  <div className="p-6">
-                    <div className="text-sm text-slate-500 mb-1">
-                      Risk Level
+                  <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x">
+                    <div className="p-6">
+                      <div className="flex items-center gap-2 mb-3">
+                        <div className="h-2 w-2 rounded-full bg-blue-500"></div>
+                        <span className="text-sm text-stone-600 uppercase tracking-wide">
+                          {contract1?.name}
+                        </span>
+                      </div>
+                      <p className="text-stone-700 leading-relaxed">
+                        {item.contract1}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="capitalize">
-                        {contract1.riskAssessment.overallRisk}
-                      </span>
-                      {comparison.riskLevel.winner === 1 && (
-                        <CheckCircle2
-                          className="h-5 w-5 text-teal-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                      {contract1.riskAssessment.overallRisk === "high" && (
-                        <AlertCircle
-                          className="h-5 w-5 text-red-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="p-6">
-                    <div className="text-sm text-slate-500 mb-1">
-                      Risk Level
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="capitalize">
-                        {contract2.riskAssessment.overallRisk}
-                      </span>
-                      {comparison.riskLevel.winner === 2 && (
-                        <CheckCircle2
-                          className="h-5 w-5 text-teal-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                      {contract2.riskAssessment.overallRisk === "high" && (
-                        <AlertCircle
-                          className="h-5 w-5 text-red-600"
-                          strokeWidth={2.5}
-                        />
-                      )}
+
+                    <div className="p-6">
+                      <div className="flex items-center gap-2 mb-3">
+                        <div className="h-2 w-2 rounded-full bg-indigo-500"></div>
+                        <span className="text-sm text-stone-600 uppercase tracking-wide">
+                          {contract2?.name}
+                        </span>
+                      </div>
+                      <p className="text-stone-700 leading-relaxed">
+                        {item.contract2}
+                      </p>
                     </div>
                   </div>
                 </div>
-              )}
+              ))}
             </div>
 
-            {/* Pros and Cons */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-              {/* Contract 1 Pros/Cons */}
-              <div className="bg-white rounded-lg border p-6">
-                <h3 className="text-xl mb-4">{contract1.name}</h3>
-                <div className="mb-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <CheckCircle2
-                      className="h-5 w-5 text-emerald-600"
-                      strokeWidth={2.5}
-                    />
-                    <span>Pros</span>
-                  </div>
-                  <ul className="space-y-2 text-sm">
-                    {comparison.salary.winner === 1 && (
-                      <li className="text-green-700">
-                        • Higher hourly rate (${comparison.salary.difference}{" "}
-                        more)
-                      </li>
-                    )}
-                    {contract1.summary?.keyTerms.slice(0, 2).map((term, i) => (
-                      <li key={i} className="text-slate-700">
-                        • {term}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-3">
-                    <AlertCircle
-                      className="h-5 w-5 text-orange-600"
-                      strokeWidth={2.5}
-                    />
-                    <span>Cons</span>
-                  </div>
-                  <ul className="space-y-2 text-sm">
-                    {contract1.riskAssessment?.issues
-                      .slice(0, 2)
-                      .map((issue, i) => (
-                        <li key={i} className="text-slate-700">
-                          • {issue.clause}: {issue.issue.substring(0, 60)}...
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              </div>
-
-              {/* Contract 2 Pros/Cons */}
-              <div className="bg-white rounded-lg border p-6">
-                <h3 className="text-xl mb-4">{contract2.name}</h3>
-                <div className="mb-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <CheckCircle2
-                      className="h-5 w-5 text-emerald-600"
-                      strokeWidth={2.5}
-                    />
-                    <span>Pros</span>
-                  </div>
-                  <ul className="space-y-2 text-sm">
-                    {comparison.salary.winner === 2 && (
-                      <li className="text-green-700">
-                        • Higher hourly rate (${comparison.salary.difference}{" "}
-                        more)
-                      </li>
-                    )}
-                    {contract2.summary?.keyTerms.slice(0, 2).map((term, i) => (
-                      <li key={i} className="text-slate-700">
-                        • {term}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-3">
-                    <AlertCircle
-                      className="h-5 w-5 text-orange-600"
-                      strokeWidth={2.5}
-                    />
-                    <span>Cons</span>
-                  </div>
-                  <ul className="space-y-2 text-sm">
-                    {contract2.riskAssessment?.issues
-                      .slice(0, 2)
-                      .map((issue, i) => (
-                        <li key={i} className="text-slate-700">
-                          • {issue.clause}: {issue.issue.substring(0, 60)}...
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            {/* Disclaimer */}
-            <Alert>
+            <Alert className="mt-8">
               <Info className="h-4 w-4" strokeWidth={2.5} />
               <AlertDescription>
                 This comparison is based on the information provided in the
@@ -423,6 +225,22 @@ export function ContractComparison({
               </AlertDescription>
             </Alert>
           </>
+        )}
+
+        {showComparison && !hasComparison && (
+          <div className="bg-slate-50 border border-dashed rounded-lg p-12 text-center">
+            <div className="h-16 w-16 bg-slate-200 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <ArrowLeftRight
+                className="h-8 w-8 text-slate-400"
+                strokeWidth={2.5}
+              />
+            </div>
+            <h3 className="text-xl mb-2">Ready to Compare</h3>
+            <p className="text-slate-600">
+              Click the "Generate Detailed Comparison" button above to see a
+              comprehensive side-by-side analysis.
+            </p>
+          </div>
         )}
 
         {!showComparison && contracts.length >= 2 && (
