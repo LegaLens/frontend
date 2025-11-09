@@ -104,7 +104,11 @@ export function ContractAnalysis({
       console.log(data);
       console.log(stripe);
       // TS may not include redirectToCheckout on the typed Stripe object — cast to any
-      await (stripe as any)?.redirectToCheckout({ sessionId: data.sessionId });
+      if (data.checkoutUrl) {
+        window.location.assign(data.sessionId);
+      } else {
+        throw new Error("Unable to retrieve checkout URL");
+      }
     } catch (err) {
       console.error(err);
       toast.error("Unable to start checkout. Please try again.");
