@@ -104,7 +104,7 @@ export function ContractAnalysis({
       console.log(data);
       console.log(stripe);
       // TS may not include redirectToCheckout on the typed Stripe object — cast to any
-      if (data.checkoutUrl) {
+      if (data.sessionId) {
         window.location.assign(data.sessionId);
       } else {
         throw new Error("Unable to retrieve checkout URL");
