@@ -67,18 +67,47 @@ export function ContractAnalysis({
 
   // If Stripe redirects back with ?checkout=success&contract_id=..., mark as unlocked
   useEffect(() => {
-    if (handledCheckout) return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("checkout") === "success" && params.get("contract_id") === contract.id) {
-      // use the store action (storeHandleUnlockReview) to mark contract unlocked
-      storeHandleUnlockReview(contract.id);
-      setHandledCheckout(true);
-      // Remove query params without reloading
-      const cleanUrl = window.location.pathname + window.location.hash;
-      window.history.replaceState({}, "", cleanUrl);
-      toast.success("Payment successful — content unlocked.");
-    }
-  }, [contract.id, handledCheckout, storeHandleUnlockReview]);
+  if (handledCheckout) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const checkoutSuccess = params.get("checkout") === "success";
+  const contractId = params.get("contract_id");
+
+  if (checkoutSuccess && contractId === contract.id) {
+    // 1️⃣ Optimistically unlock in frontend state
+    storeHandleUnlockReview(contract.id);
+
+    // 2️⃣ Confirm with backend
+    (async () => {
+      try {
+        const res = await fetch(
+          `${import.meta.env.VITE_BACKEND_BASE_URL}/contracts/${contract.id}/status`,
+          {
+            headers: { "X-User-Token": local ?? "" },
+          }
+        );
+        const data = await res.json();
+
+        if (!data.upgraded) {
+          // Rollback if backend says not unlocked
+          toast.error("Payment failed to register. Please contact support.");
+          // Optional rollback action if you have it
+          // storeHandleLockReview(contract.id);
+        } else {
+          toast.success("Payment successful — content unlocked.");
+        }
+      } catch (err) {
+        console.error(err);
+        toast.error("Unable to verify payment status. Try refreshing.");
+      } finally {
+        // Remove query params
+        const cleanUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState({}, "", cleanUrl);
+        setHandledCheckout(true);
+      }
+    })();
+  }
+}, [contract.id, handledCheckout, storeHandleUnlockReview, local]);
  
   const handleUnlockReview = async () => {
     if (isCheckingOut) return;
@@ -88,7 +117,7 @@ export function ContractAnalysis({
         toast.error("Contract ID is missing.");
         return;
       }
-      const res = await fetch("https://api.legalens.org/upgrade-contract/call-payment-intent", {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_BASE_URL}/upgrade-contract/call-payment-intent`, {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
