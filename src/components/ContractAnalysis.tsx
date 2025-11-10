@@ -25,6 +25,7 @@ import { type Contract } from "../store/slices/contractSlice";
 import { ScaleIcon } from "./ScaleIcon";
 import { useAuth, useContract } from "../store";
 import { loadStripe } from "@stripe/stripe-js";
+import { getToken } from "../utils/tokenStorage";
 
 // Load Stripe publishable key from environment
 const stripePromise = loadStripe(
@@ -98,6 +99,7 @@ export function ContractAnalysis({
   const [isGeneratingReview, setIsGeneratingReview] = useState(false);
   const [isGeneratingComparison, setIsGeneratingComparison] = useState(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   // Get the latest contract from the store to reflect updates
   const contract =
@@ -124,9 +126,80 @@ export function ContractAnalysis({
     loadDetails();
   }, [contract.id]); // Only re-run if contract ID changes
 
-  const handleUnlockReview = () => {
-    toast.success("Payment successful! Review and Comparison unlocked.");
-    storeHandleUnlockReview(contract.id);
+  // Post-payment verification
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkoutSuccess = params.get("checkout") === "success";
+    const contractId = params.get("contract_id");
+
+    if (!checkoutSuccess || contractId !== contract.id) return;
+
+    const verifyUpgrade = async () => {
+      try {
+        const local = localStorage.getItem("legalens_user");
+        const res = await fetch(
+          `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${
+            contract.id
+          }`,
+          { headers: { "X-User-Token": local ?? "" } }
+        );
+        const data = await res.json();
+
+        if (data.is_upgraded) {
+          storeHandleUnlockReview(contract.id);
+          toast.success("Payment successful — content unlocked.");
+          clearInterval(intervalId);
+        }
+      } catch (err) {
+        console.error("Error verifying upgrade:", err);
+      }
+    };
+
+    verifyUpgrade();
+    const intervalId = setInterval(verifyUpgrade, 2000);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [contract.id, storeHandleUnlockReview]);
+
+  const handleUnlockReview = async () => {
+    if (isCheckingOut) return;
+    setIsCheckingOut(true);
+    try {
+      const local = localStorage.getItem("legalens_user");
+      const res = await fetch(
+        `${
+          import.meta.env.VITE_BACKEND_BASE_URL
+        }/upgrade-contract/call-payment-intent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Token": local ?? "",
+          },
+          body: JSON.stringify({
+            priceType: "unlock_review",
+            contract_id: contract.id,
+            successUrl: `${window.location.origin}${window.location.pathname}?checkout=success&contract_id=${contract.id}`,
+            cancelUrl: window.location.href,
+          }),
+        }
+      );
+
+      const data = await res.json();
+      if (!res.ok || !data.sessionId) {
+        throw new Error(data?.message || "Failed to create checkout session");
+      }
+
+      // Redirect to Stripe Checkout
+      window.location.assign(data.sessionId);
+    } catch (err) {
+      console.error(err);
+      toast.error("Unable to start checkout. Please try again.");
+    } finally {
+      setIsCheckingOut(false);
+    }
   };
 
   const handleGenerateReview = async () => {
@@ -501,9 +574,12 @@ export function ContractAnalysis({
                             onClick={handleUnlockReview}
                             size="lg"
                             className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
+                            disabled={isCheckingOut}
                           >
                             <Lock className="h-4 w-4 mr-2" />
-                            Unlock for $0.99
+                            {isCheckingOut
+                              ? "Processing..."
+                              : "Unlock for $0.99"}
                           </Button>
                           <p className="text-xs text-stone-500 mt-4">
                             One-time payment • Unlocks Review + Comparison
@@ -571,9 +647,12 @@ export function ContractAnalysis({
                             onClick={handleUnlockReview}
                             size="lg"
                             className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
+                            disabled={isCheckingOut}
                           >
                             <Lock className="h-4 w-4 mr-2" />
-                            Unlock for $0.99
+                            {isCheckingOut
+                              ? "Processing..."
+                              : "Unlock for $0.99"}
                           </Button>
                           <p className="text-xs text-stone-500 mt-4">
                             One-time payment • Unlocks Review + Comparison
