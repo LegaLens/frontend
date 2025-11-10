@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowLeft,
   FileText,
@@ -45,15 +45,35 @@ export function ContractAnalysis({
     handleUnlockReview: storeHandleUnlockReview,
     handleGenerateReview: storeHandleGenerateReview,
     handleUnlockComparison: storeHandleUnlockComparison,
+    fetchContractDetails,
     contracts: storeContracts,
   } = useContract();
 
   const [isGeneratingReview, setIsGeneratingReview] = useState(false);
   const [isGeneratingComparison, setIsGeneratingComparison] = useState(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
   // Get the latest contract from the store to reflect updates
   const contract =
     storeContracts.find((c) => c.id === initialContract.id) || initialContract;
+
+  // Fetch contract details when component mounts
+  useEffect(() => {
+    const loadDetails = async () => {
+      // Only fetch if we don't have the full details yet
+      if (!contract.fileContent || (contract.analyzed && !contract.summary)) {
+        console.log("[ContractAnalysis] Fetching contract details...");
+        setIsLoadingDetails(true);
+        try {
+          await fetchContractDetails(contract.id);
+        } finally {
+          setIsLoadingDetails(false);
+        }
+      }
+    };
+
+    loadDetails();
+  }, [contract.id]); // Only re-run if contract ID changes
 
   const handleUnlockReview = () => {
     toast.success("Payment successful! Review and Comparison unlocked.");
@@ -151,7 +171,12 @@ export function ContractAnalysis({
           </div>
           <ScrollArea className="flex-1 p-6 bg-white">
             <div className="prose prose-stone max-w-none">
-              {contract.fileContent ? (
+              {isLoadingDetails ? (
+                <div className="text-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
+                  <p className="text-stone-600">Loading contract content...</p>
+                </div>
+              ) : contract.fileContent ? (
                 contract.fileContent.split(/\n\s*\n/).map((para, i) => (
                   <p
                     key={i}
@@ -244,7 +269,12 @@ export function ContractAnalysis({
             >
               <ScrollArea className="h-full">
                 <div className="p-6 space-y-6">
-                  {contract.summary ? (
+                  {isLoadingDetails ? (
+                    <div className="text-center py-12">
+                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
+                      <p className="text-stone-600">Loading contract details...</p>
+                    </div>
+                  ) : contract.summary ? (
                     <>
                       {/* Parsed Clauses - Key Information */}
                       {contract.parsedClauses &&
@@ -374,7 +404,12 @@ export function ContractAnalysis({
             <TabsContent value="review" className="flex-1 overflow-hidden mt-0">
               <ScrollArea className="h-full">
                 <div className="p-6">
-                  {contract.hasReview &&
+                  {isLoadingDetails ? (
+                    <div className="text-center py-12">
+                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
+                      <p className="text-stone-600">Loading review data...</p>
+                    </div>
+                  ) : contract.hasReview &&
                   contract.reviewIssues &&
                   contract.reviewIssues.length > 0 ? (
                     <div className="space-y-4">

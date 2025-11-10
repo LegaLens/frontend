@@ -218,6 +218,8 @@ export interface ContractState {
   setActiveTab: (tab: string) => void;
   setComparisonContract: (contractId: string) => void;
   loadContractsFromStorage: () => void;
+  fetchContractsFromBackend: (userId: string) => Promise<void>;
+  fetchContractDetails: (contractId: string) => Promise<void>;
 
   // Contract operations
   handleUploadContract: (file: File, userId: string) => Promise<void>;
@@ -267,6 +269,155 @@ export const createContractSlice: StateCreator<
       } catch (error) {
         console.error("Failed to parse contracts from localStorage:", error);
       }
+    }
+  },
+
+  // Fetch contracts from backend API
+  fetchContractsFromBackend: async (userId: string) => {
+    try {
+      console.log("[Contracts] Fetching contracts for user:", userId);
+      
+      // Call the backend API with user_id query parameter
+      const response = await apiGet<{
+        extracts: Array<{
+          id: string;
+          user_id: string;
+          metadata: {
+            file_name: string;
+            file_size: number;
+            file_type: string;
+            mime_type: string;
+            is_upgraded: boolean;
+            analysed: boolean;
+          };
+          created_at?: string;
+        }>;
+        pagination: {
+          page: number;
+          limit: number;
+          total: number;
+        };
+      }>(`/documents/api/v1/extracts/?user_id=${userId}&limit=100`);
+
+      if (!response.ok || !response.data) {
+        console.error("[Contracts] Failed to fetch contracts:", response.error);
+        // Fall back to localStorage if API fails
+        get().loadContractsFromStorage();
+        return;
+      }
+
+      console.log("[Contracts] Fetched", response.data.extracts?.length || 0, "contracts from backend");
+
+      // Map backend response to frontend Contract type
+      const contracts: Contract[] = (response.data.extracts || []).map((extract) => ({
+        id: extract.id,
+        name: extract.metadata.file_name,
+        uploadDate: extract.created_at || new Date().toISOString(),
+        status: extract.metadata.analysed ? "completed" : "uploaded",
+        analyzed: extract.metadata.analysed,
+        hasReview: extract.metadata.is_upgraded,
+        fileContent: "", // Will be loaded when viewing the contract
+      }));
+
+      // Update state and save to localStorage as backup
+      set({ contracts });
+      localStorage.setItem("legalens_contracts", JSON.stringify(contracts));
+      
+      console.log("[Contracts] Successfully loaded contracts from backend");
+    } catch (error) {
+      console.error("[Contracts] Error fetching contracts from backend:", error);
+      // Fall back to localStorage if there's an error
+      get().loadContractsFromStorage();
+    }
+  },
+
+  // Fetch full contract details including content, summary, and review
+  fetchContractDetails: async (contractId: string) => {
+    try {
+      console.log("[Contract Details] Fetching details for contract:", contractId);
+      
+      const { contracts } = get();
+      const contract = contracts.find((c) => c.id === contractId);
+      
+      if (!contract) {
+        console.error("[Contract Details] Contract not found in store");
+        return;
+      }
+
+      // Step 1: Fetch the extract details (file content)
+      const extractResponse = await apiGet<{
+        id: string;
+        user_id: string;
+        content: {
+          text: string;
+        };
+        metadata: {
+          file_name: string;
+          analysed: boolean;
+          is_upgraded: boolean;
+        };
+        created_at: string;
+      }>(`/documents/api/v1/extracts/${contractId}`);
+
+      if (extractResponse.ok && extractResponse.data) {
+        console.log("[Contract Details] Fetched extract details");
+        
+        const updatedContract: Partial<Contract> = {
+          fileContent: extractResponse.data.content?.text || "",
+          analyzed: extractResponse.data.metadata?.analysed || false,
+          hasReview: extractResponse.data.metadata?.is_upgraded || false,
+        };
+
+        // Step 2: Fetch summary if analyzed
+        if (extractResponse.data.metadata?.analysed) {
+          console.log("[Contract Details] Fetching summary analysis...");
+          const summaryResponse = await apiPost<{ result: any }>(
+            "/contract-analysis/get_analysis/",
+            {
+              extract_id: contractId,
+              analysis_type: "summary",
+            }
+          );
+
+          if (summaryResponse.ok && summaryResponse.data) {
+            console.log("[Contract Details] Fetched summary");
+            updatedContract.summary = summaryResponse.data.result;
+            updatedContract.status = "completed";
+          }
+        }
+
+        // Step 3: Fetch review if upgraded
+        if (extractResponse.data.metadata?.is_upgraded) {
+          console.log("[Contract Details] Fetching review analysis...");
+          const reviewResponse = await apiPost<{ result: any }>(
+            "/contract-analysis/get_analysis/",
+            {
+              extract_id: contractId,
+              analysis_type: "review",
+            }
+          );
+
+          if (reviewResponse.ok && reviewResponse.data) {
+            console.log("[Contract Details] Fetched review");
+            updatedContract.riskAssessment = reviewResponse.data.result;
+          }
+        }
+
+        // Update contract in store
+        const updatedContracts = contracts.map((c) =>
+          c.id === contractId ? { ...c, ...updatedContract } : c
+        );
+        
+        set({ 
+          contracts: updatedContracts,
+          selectedContract: updatedContracts.find((c) => c.id === contractId) || null
+        });
+        
+        localStorage.setItem("legalens_contracts", JSON.stringify(updatedContracts));
+        console.log("[Contract Details] Successfully loaded all contract details");
+      }
+    } catch (error) {
+      console.error("[Contract Details] Error fetching contract details:", error);
     }
   },
 

@@ -8,6 +8,8 @@ import {
   Sparkles,
   FileCheck,
   User as UserIcon,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import type { User } from "../store/slices/authSlice";
@@ -281,6 +283,8 @@ export function Dashboard({
                       className={`h-11 w-11 rounded-xl flex items-center justify-center shadow-md ${
                         contract.status === "uploaded"
                           ? "bg-gradient-to-br from-stone-400 to-stone-500 shadow-stone-200/50"
+                          : contract.status === "failed"
+                          ? "bg-gradient-to-br from-red-500 to-red-600 shadow-red-200/50"
                           : "bg-gradient-to-br from-teal-500 to-teal-700 shadow-teal-200/50"
                       }`}
                     >
@@ -322,7 +326,12 @@ export function Dashboard({
                             <span>Uploaded</span>
                           </div>
                         )}
-                        {contract.status === "failed" && <span>Failed</span>}
+                        {contract.status === "failed" && (
+                          <div className="flex items-center gap-1">
+                            <AlertCircle className="h-3 w-3" strokeWidth={2.5} />
+                            <span>Failed</span>
+                          </div>
+                        )}
                       </div>
                       {contract.status === "completed" && (
                         <div className="flex flex-col gap-1 items-end">
@@ -372,14 +381,15 @@ export function Dashboard({
                     className={`w-full ${
                       contract.status === "uploaded"
                         ? "bg-amber-600 hover:bg-amber-700"
+                        : contract.status === "failed"
+                        ? "bg-red-600 hover:bg-red-700"
                         : "bg-teal-600 hover:bg-teal-700"
                     }`}
                     disabled={
-                      contract.status === "processing" ||
-                      contract.status === "failed"
+                      contract.status === "processing"
                     }
                     onClick={() => {
-                      if (contract.status === "uploaded") {
+                      if (contract.status === "uploaded" || contract.status === "failed") {
                         onAnalyzeContract(contract.id);
                         // Note: toast is now handled in the store if needed
                       } else if (contract.status === "completed") {
@@ -400,7 +410,12 @@ export function Dashboard({
                         View Analysis
                       </>
                     )}
-                    {contract.status === "failed" && "Failed"}
+                    {contract.status === "failed" && (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Retry Analysis
+                      </>
+                    )}
                   </Button>
                 </div>
               ))}

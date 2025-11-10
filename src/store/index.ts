@@ -122,6 +122,12 @@ export const useContract = () => {
   const loadContractsFromStorage = useAppStore(
     (state) => state.loadContractsFromStorage
   );
+  const fetchContractsFromBackend = useAppStore(
+    (state) => state.fetchContractsFromBackend
+  );
+  const fetchContractDetails = useAppStore(
+    (state) => state.fetchContractDetails
+  );
   const handleUploadContract = useAppStore(
     (state) => state.handleUploadContract
   );
@@ -147,6 +153,8 @@ export const useContract = () => {
     setActiveTab,
     setComparisonContract,
     loadContractsFromStorage,
+    fetchContractsFromBackend,
+    fetchContractDetails,
     handleUploadContract,
     handleAnalyzeContract,
     handleUnlockReview,

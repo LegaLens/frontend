@@ -46,6 +46,7 @@ function AppRoutes() {
     selectedContract,
     setContracts,
     loadContractsFromStorage,
+    fetchContractsFromBackend,
     handleUploadContract,
     handleAnalyzeContract,
     handleUnlockReview,
@@ -83,10 +84,16 @@ function AppRoutes() {
     init();
   }, [initializeAuth, navigate, login]);
 
-  // Load contracts from localStorage on mount
+  // Load contracts from backend when user is authenticated
   useEffect(() => {
-    loadContractsFromStorage();
-  }, [loadContractsFromStorage]);
+    if (user && user.id) {
+      console.log("[App] User authenticated, fetching contracts from backend");
+      fetchContractsFromBackend(user.id);
+    } else {
+      console.log("[App] No user authenticated, loading contracts from localStorage");
+      loadContractsFromStorage();
+    }
+  }, [user, fetchContractsFromBackend, loadContractsFromStorage]);
 
   // Wrapper functions to match expected signatures
   const onUploadContract = (file: File) =>
