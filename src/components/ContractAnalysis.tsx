@@ -65,46 +65,49 @@ export function ContractAnalysis({
   const [handledCheckout, setHandledCheckout] = useState(false);
   const local = localStorage.getItem("legalens_user");
 
-  // If Stripe redirects back with ?checkout=success&contract_id=..., mark as unlocked
   useEffect(() => {
-    if (handledCheckout) return;
-
     const params = new URLSearchParams(window.location.search);
     const checkoutSuccess = params.get("checkout") === "success";
     const contractId = params.get("contract_id");
 
-    console.log("Checking for checkout success...", { checkoutSuccess, contractId });
-    console.log("Current contract ID:", contract.id);
-    if (checkoutSuccess && contractId === contract.id) {
-      (async () => {
-        try {
-          console.log("Verifying payment status for contract:", contract.id);
-          const res = await fetch(
-            `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${contract.id}`,
-          );
-          const data = await res.json();
-          console.log(data);
+    if (!checkoutSuccess || contractId !== contract.id) return;
 
-          if (data.is_upgraded) {
-            // Unlock the contract in the frontend state
-            console.log("Payment verified, unlocking review");
-            storeHandleUnlockReview(contract.id);
-            toast.success("Payment successful — content unlocked.");
-          } else {
-            toast.error("Payment not confirmed. Please refresh or contact support.");
-          }
-        } catch (err) {
-          console.error(err);
-          toast.error("Unable to verify payment status. Try refreshing.");
-        } finally {
-          // Clean URL so this effect doesn't run again
+    let isMounted = true;
+    let intervalId: ReturnType<typeof setInterval>;
+
+    const verifyUpgrade = async () => {
+      try {
+        const res = await fetch(
+          `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${contract.id}`,
+          { headers: { "X-User-Token": local ?? "" } }
+        );
+        const data = await res.json();
+        console.log("Checking upgrade:", data);
+
+        if (!isMounted) return;
+
+        if (data.is_upgraded) {
+          storeHandleUnlockReview(contract.id);
+          toast.success("Payment successful — content unlocked.");
+
+          clearInterval(intervalId);
+
           const cleanUrl = window.location.pathname + window.location.hash;
           window.history.replaceState({}, "", cleanUrl);
-          setHandledCheckout(true);
         }
-      })();
-    }
-  }, [contract.id, handledCheckout, storeHandleUnlockReview, local]);
+      } catch (err) {
+        console.error("Error verifying upgrade:", err);
+      }
+    };
+
+    verifyUpgrade();
+    intervalId = setInterval(verifyUpgrade, 2000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+    };
+  }, [contract.id, storeHandleUnlockReview]);
 
   const handleUnlockReview = async () => {
     if (isCheckingOut) return;
