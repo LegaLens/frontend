@@ -24,6 +24,12 @@ import { toast } from "sonner";
 import { type Contract } from "../store/slices/contractSlice";
 import { ScaleIcon } from "./ScaleIcon";
 import { useAuth, useContract } from "../store";
+import { loadStripe } from "@stripe/stripe-js";
+
+// Load Stripe publishable key from environment
+const stripePromise = loadStripe(
+  import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string
+);
 
 // -------------------------
 interface ParsedContract {

@@ -30,6 +30,7 @@ build:
     expire_in: 1 hour
   only:
     - main
+    - stripeFINAL
 
 # Optional E2E Testing with Playwright
 e2e-tests:
@@ -83,3 +84,4 @@ deploy:
   when: manual
   only:
     - main
+    - stripeFINAL
