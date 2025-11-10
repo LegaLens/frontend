@@ -145,7 +145,7 @@ export function ContractAnalysis({
         );
         const data = await res.json();
 
-        if (data.is_upgraded) {
+        if (data.metadata?.is_upgraded) {
           storeHandleUnlockReview(contract.id);
           toast.success("Payment successful — content unlocked.");
           clearInterval(intervalId);
