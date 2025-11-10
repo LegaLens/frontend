@@ -76,13 +76,16 @@ export function ContractAnalysis({
     if (checkoutSuccess && contractId === contract.id) {
       (async () => {
         try {
+          console.log("Verifying payment status for contract:", contract.id);
           const res = await fetch(
             `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${contract.id}`,
           );
           const data = await res.json();
+          console.log(data);
 
           if (data.is_upgraded) {
             // Unlock the contract in the frontend state
+            console.log("Payment verified, unlocking review");
             storeHandleUnlockReview(contract.id);
             toast.success("Payment successful — content unlocked.");
           } else {
