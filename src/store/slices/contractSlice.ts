@@ -29,15 +29,6 @@ export type Contract = {
   status: "uploaded" | "processing" | "completed" | "failed";
   analyzed?: boolean;
   fileContent?: string;
-  summary?: {
-    jobTitle: string;
-    employer: string;
-    salary: string;
-    workingHours: string;
-    leaveDays: string;
-    noticePeriod: string;
-    keyTerms: string[];
-  };
   parsedClauses?: Clause[];
   rawSummary?: string;
   hasReview?: boolean;
@@ -71,14 +62,16 @@ export function parseSummaryClauses(input: any): Clause[] {
   if (Array.isArray(input)) {
     return input.map((item) => ({
       section: String(item.section || item.title || "").trim(),
-      summary: String(item.summary || item.description || item.content || "").trim(),
+      summary: String(
+        item.summary || item.description || item.content || ""
+      ).trim(),
     }));
   }
 
   // If input is a string, try to parse it
   if (typeof input === "string") {
     let cleanInput = input.trim();
-    
+
     // Try to parse as JSON array first
     try {
       if (cleanInput.startsWith("[") && cleanInput.endsWith("]")) {
@@ -92,12 +85,14 @@ export function parseSummaryClauses(input: any): Clause[] {
     }
 
     // Fallback: Split by double semicolon or newlines
-    const parts = cleanInput.split(/;;|\n\n/).filter((p) => p.trim().length > 0);
-    
+    const parts = cleanInput
+      .split(/;;|\n\n/)
+      .filter((p) => p.trim().length > 0);
+
     for (const part of parts) {
       // Try to extract section and summary
       const sectionMatch = part.match(/^(.+?):\s*(.+)$/);
-      
+
       if (sectionMatch && sectionMatch[1] && sectionMatch[2]) {
         items.push({
           section: sectionMatch[1].trim(),
@@ -108,7 +103,12 @@ export function parseSummaryClauses(input: any): Clause[] {
   }
 
   // If input is an object with a clauses array
-  if (input && typeof input === "object" && input.clauses && Array.isArray(input.clauses)) {
+  if (
+    input &&
+    typeof input === "object" &&
+    input.clauses &&
+    Array.isArray(input.clauses)
+  ) {
     return parseSummaryClauses(input.clauses);
   }
 
@@ -132,7 +132,7 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
   // If input is a string, try to parse it
   if (typeof input === "string") {
     let cleanInput = input.trim();
-    
+
     // Try to parse as JSON array first
     try {
       if (cleanInput.startsWith("[") && cleanInput.endsWith("]")) {
@@ -146,14 +146,18 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
     }
 
     // Fallback: Split by double semicolon or newlines
-    const parts = cleanInput.split(/;;|\n\n/).filter((p) => p.trim().length > 0);
-    
+    const parts = cleanInput
+      .split(/;;|\n\n/)
+      .filter((p) => p.trim().length > 0);
+
     for (const part of parts) {
       // Try to extract section, issue, and recommendation
-      const sectionMatch = part.match(/(?:Section|Clause):\s*(.+?)(?:\n|Issue:|$)/i);
+      const sectionMatch = part.match(
+        /(?:Section|Clause):\s*(.+?)(?:\n|Issue:|$)/i
+      );
       const issueMatch = part.match(/Issue:\s*(.+?)(?:\n|Recommendation:|$)/i);
       const recommendationMatch = part.match(/Recommendation:\s*(.+?)$/i);
-      
+
       if (sectionMatch || issueMatch || recommendationMatch) {
         items.push({
           section: sectionMatch?.[1]?.trim() || "General",
@@ -165,11 +169,18 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
   }
 
   // If input is an object with an issues array
-  if (input && typeof input === "object" && input.issues && Array.isArray(input.issues)) {
+  if (
+    input &&
+    typeof input === "object" &&
+    input.issues &&
+    Array.isArray(input.issues)
+  ) {
     return input.issues.map((issue: any) => ({
       section: String(issue.clause || issue.section || "").trim(),
       issue: String(issue.issue || "").trim(),
-      recommendation: String(issue.suggestion || issue.recommendation || "").trim(),
+      recommendation: String(
+        issue.suggestion || issue.recommendation || ""
+      ).trim(),
     }));
   }
 
@@ -390,7 +401,7 @@ export const createContractSlice: StateCreator<
   fetchContractsFromBackend: async (userId: string) => {
     try {
       console.log("[Contracts] Fetching contracts for user:", userId);
-      
+
       // Call the backend API with user_id query parameter
       const response = await apiGet<{
         extracts: Array<{
@@ -420,26 +431,35 @@ export const createContractSlice: StateCreator<
         return;
       }
 
-      console.log("[Contracts] Fetched", response.data.extracts?.length || 0, "contracts from backend");
+      console.log(
+        "[Contracts] Fetched",
+        response.data.extracts?.length || 0,
+        "contracts from backend"
+      );
 
       // Map backend response to frontend Contract type
-      const contracts: Contract[] = (response.data.extracts || []).map((extract) => ({
-        id: extract.id,
-        name: extract.metadata.file_name,
-        uploadDate: extract.created_at || new Date().toISOString(),
-        status: extract.metadata.analysed ? "completed" : "uploaded",
-        analyzed: extract.metadata.analysed,
-        hasReview: extract.metadata.is_upgraded,
-        fileContent: "", // Will be loaded when viewing the contract
-      }));
+      const contracts: Contract[] = (response.data.extracts || []).map(
+        (extract) => ({
+          id: extract.id,
+          name: extract.metadata.file_name,
+          uploadDate: extract.created_at || new Date().toISOString(),
+          status: extract.metadata.analysed ? "completed" : "uploaded",
+          analyzed: extract.metadata.analysed,
+          hasReview: extract.metadata.is_upgraded,
+          fileContent: "", // Will be loaded when viewing the contract
+        })
+      );
 
       // Update state and save to localStorage as backup
       set({ contracts });
       localStorage.setItem("legalens_contracts", JSON.stringify(contracts));
-      
+
       console.log("[Contracts] Successfully loaded contracts from backend");
     } catch (error) {
-      console.error("[Contracts] Error fetching contracts from backend:", error);
+      console.error(
+        "[Contracts] Error fetching contracts from backend:",
+        error
+      );
       // Fall back to localStorage if there's an error
       get().loadContractsFromStorage();
     }
@@ -448,11 +468,14 @@ export const createContractSlice: StateCreator<
   // Fetch full contract details including content, summary, and review
   fetchContractDetails: async (contractId: string) => {
     try {
-      console.log("[Contract Details] Fetching details for contract:", contractId);
-      
+      console.log(
+        "[Contract Details] Fetching details for contract:",
+        contractId
+      );
+
       const { contracts } = get();
       const contract = contracts.find((c) => c.id === contractId);
-      
+
       if (!contract) {
         console.error("[Contract Details] Contract not found in store");
         return;
@@ -475,7 +498,7 @@ export const createContractSlice: StateCreator<
 
       if (extractResponse.ok && extractResponse.data) {
         console.log("[Contract Details] Fetched extract details");
-        
+
         const updatedContract: Partial<Contract> = {
           fileContent: extractResponse.data.content?.text || "",
           analyzed: extractResponse.data.metadata?.analysed || false,
@@ -495,7 +518,7 @@ export const createContractSlice: StateCreator<
 
           if (summaryResponse.ok && summaryResponse.data) {
             console.log("[Contract Details] Fetched summary");
-            updatedContract.summary = summaryResponse.data.result;
+            updatedContract.rawSummary = summaryResponse.data.result;
             updatedContract.status = "completed";
           }
         }
@@ -521,17 +544,26 @@ export const createContractSlice: StateCreator<
         const updatedContracts = contracts.map((c) =>
           c.id === contractId ? { ...c, ...updatedContract } : c
         );
-        
-        set({ 
+
+        set({
           contracts: updatedContracts,
-          selectedContract: updatedContracts.find((c) => c.id === contractId) || null
+          selectedContract:
+            updatedContracts.find((c) => c.id === contractId) || null,
         });
-        
-        localStorage.setItem("legalens_contracts", JSON.stringify(updatedContracts));
-        console.log("[Contract Details] Successfully loaded all contract details");
+
+        localStorage.setItem(
+          "legalens_contracts",
+          JSON.stringify(updatedContracts)
+        );
+        console.log(
+          "[Contract Details] Successfully loaded all contract details"
+        );
       }
     } catch (error) {
-      console.error("[Contract Details] Error fetching contract details:", error);
+      console.error(
+        "[Contract Details] Error fetching contract details:",
+        error
+      );
     }
   },
 
@@ -609,10 +641,6 @@ export const createContractSlice: StateCreator<
 
       console.log("[Store] Upload analysis data received:", rawResult);
 
-      // Parse the summary clauses
-      const parsedClauses = parseSummaryClauses(rawResult);
-      console.log("[Store] Parsed summary clauses:", parsedClauses.length);
-
       // Step 4: Update contract with results
       const { contracts: currentContracts } = get();
       const finalContracts = currentContracts.map((c) =>
@@ -621,9 +649,7 @@ export const createContractSlice: StateCreator<
               ...c,
               status: "completed" as const,
               analyzed: true,
-              summary: rawResult,
-              parsedClauses: parsedClauses,
-              rawSummary: typeof rawResult === "string" ? rawResult : JSON.stringify(rawResult),
+              rawSummary: rawResult,
             }
           : c
       );
@@ -655,7 +681,7 @@ export const createContractSlice: StateCreator<
 
     try {
       console.log("[Store] Generating summary for contract:", contractId);
-      
+
       // Step 2: call your Django API
       const response = await apiPost<{ result: any }>(
         "/contract-analysis/get_analysis/",
@@ -672,7 +698,7 @@ export const createContractSlice: StateCreator<
 
       const data = response.data;
       const rawResult = data.result || data;
-      
+
       console.log("[Store] Summary data received:", rawResult);
 
       // Parse the summary clauses
@@ -686,7 +712,8 @@ export const createContractSlice: StateCreator<
         analyzed: true,
         summary: rawResult,
         parsedClauses: parsedClauses,
-        rawSummary: typeof rawResult === "string" ? rawResult : JSON.stringify(rawResult),
+        rawSummary:
+          typeof rawResult === "string" ? rawResult : JSON.stringify(rawResult),
       };
 
       const completedContracts = currentContracts.map((c) =>
@@ -694,20 +721,21 @@ export const createContractSlice: StateCreator<
       );
 
       // Also update selected contract if it matches
-      const newSelectedContract = selectedContract?.id === contractId 
-        ? { ...selectedContract, ...updatedContract }
-        : selectedContract;
+      const newSelectedContract =
+        selectedContract?.id === contractId
+          ? { ...selectedContract, ...updatedContract }
+          : selectedContract;
 
-      set({ 
+      set({
         contracts: completedContracts,
-        selectedContract: newSelectedContract
+        selectedContract: newSelectedContract,
       });
-      
+
       localStorage.setItem(
         "legalens_contracts",
         JSON.stringify(completedContracts)
       );
-      
+
       console.log("[Store] Summary generation completed successfully");
     } catch (err: any) {
       console.error("[Store] Error during contract analysis:", err);
@@ -761,7 +789,7 @@ export const createContractSlice: StateCreator<
 
       const data = response.data;
       const rawResult = data.result || data;
-      
+
       console.log("[Store] Review data received:", rawResult);
 
       // Parse the review issues
@@ -773,7 +801,8 @@ export const createContractSlice: StateCreator<
         hasReview: true,
         riskAssessment: rawResult,
         reviewIssues: parsedReviewIssues,
-        rawReview: typeof rawResult === "string" ? rawResult : JSON.stringify(rawResult),
+        rawReview:
+          typeof rawResult === "string" ? rawResult : JSON.stringify(rawResult),
       };
 
       const updatedContracts = contracts.map((c) =>
@@ -781,20 +810,21 @@ export const createContractSlice: StateCreator<
       );
 
       // Also update selected contract if it matches
-      const newSelectedContract = selectedContract?.id === contractId 
-        ? { ...selectedContract, ...updatedContract }
-        : selectedContract;
+      const newSelectedContract =
+        selectedContract?.id === contractId
+          ? { ...selectedContract, ...updatedContract }
+          : selectedContract;
 
-      set({ 
+      set({
         contracts: updatedContracts,
-        selectedContract: newSelectedContract
+        selectedContract: newSelectedContract,
       });
-      
+
       localStorage.setItem(
         "legalens_contracts",
         JSON.stringify(updatedContracts)
       );
-      
+
       console.log("[Store] Review generation completed successfully");
     } catch (err: any) {
       console.error("[Store] Review generation failed:", err);
@@ -805,7 +835,10 @@ export const createContractSlice: StateCreator<
   // Unlock comparison
   handleUnlockComparison: async (contractId1: string, contractId2: string) => {
     try {
-      console.log("[Store] Generating comparison:", { contractId1, contractId2 });
+      console.log("[Store] Generating comparison:", {
+        contractId1,
+        contractId2,
+      });
       const response = await apiPost<{ result: any }>(
         "/contract-analysis/get_comparison/",
         {
@@ -822,13 +855,13 @@ export const createContractSlice: StateCreator<
 
       const { contracts, selectedContract } = get();
       const rawResult = data.result || data;
-      
+
       console.log("[Store] Comparison data received");
 
       // Parse the comparison result
       const parsedItems =
         typeof rawResult === "string" ? parseComparisonItems(rawResult) : [];
-      
+
       console.log("[Store] Parsed comparison items:", parsedItems.length);
 
       const comparisonResult = {
@@ -863,22 +896,24 @@ export const createContractSlice: StateCreator<
       // Also update selected contract if it matches either contractId1 or contractId2
       let newSelectedContract = selectedContract;
       if (selectedContract) {
-        const updatedSelected = updatedContracts.find((c) => c.id === selectedContract.id);
+        const updatedSelected = updatedContracts.find(
+          (c) => c.id === selectedContract.id
+        );
         if (updatedSelected) {
           newSelectedContract = updatedSelected;
         }
       }
 
-      set({ 
+      set({
         contracts: updatedContracts,
-        selectedContract: newSelectedContract
+        selectedContract: newSelectedContract,
       });
-      
+
       localStorage.setItem(
         "legalens_contracts",
         JSON.stringify(updatedContracts)
       );
-      
+
       console.log("[Store] Comparison generation completed successfully");
     } catch (err: any) {
       console.error("[Store] Comparison generation failed:", err);

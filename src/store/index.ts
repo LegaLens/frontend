@@ -116,6 +116,7 @@ export const useContract = () => {
   const setContracts = useAppStore((state) => state.setContracts);
   const setSelectedContract = useAppStore((state) => state.setSelectedContract);
   const setActiveTab = useAppStore((state) => state.setActiveTab);
+
   const setComparisonContract = useAppStore(
     (state) => state.setComparisonContract
   );

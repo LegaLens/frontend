@@ -21,9 +21,52 @@ import {
   SelectValue,
 } from "./ui/select";
 import { toast } from "sonner";
-import type { Contract } from "../store/slices/contractSlice";
+import {
+  parseSummaryClauses,
+  type Contract,
+} from "../store/slices/contractSlice";
 import { ScaleIcon } from "./ScaleIcon";
 import { useAuth, useContract } from "../store";
+
+// -------------------------
+interface ParsedContract {
+  [key: string]: string;
+}
+
+function parseContractString(input: string): ParsedContract {
+  const result: ParsedContract = {};
+
+  // Split by the delimiter ';;'
+  const segments = input.split(";;");
+
+  for (const segment of segments) {
+    const trimmedSegment = segment.trim();
+    if (!trimmedSegment) continue;
+
+    // Extract key within square brackets using regex
+    const keyMatch = trimmedSegment.match(/^\[([^\]]+)\],\s*/);
+    if (!keyMatch || !keyMatch[1]) continue;
+
+    // keyMatch[1] contains the text inside the brackets (without the brackets)
+    const key = keyMatch[1];
+    const valueStart = keyMatch[0].length;
+    let valuePart = trimmedSegment.substring(valueStart);
+
+    // Remove surrounding single quotes from the value
+    if (valuePart.startsWith("'") && valuePart.endsWith("'")) {
+      valuePart = valuePart.substring(1, valuePart.length - 1);
+    }
+
+    // Remove square brackets from the value if they exist
+    valuePart = valuePart.replace(/\[/g, "").replace(/\]/g, "");
+
+    result[key] = valuePart;
+  }
+
+  return result;
+}
+
+// -------------------------
 
 type ContractAnalysisProps = {
   contract: Contract;
@@ -61,7 +104,10 @@ export function ContractAnalysis({
   useEffect(() => {
     const loadDetails = async () => {
       // Only fetch if we don't have the full details yet
-      if (!contract.fileContent || (contract.analyzed && !contract.summary)) {
+      if (
+        !contract.fileContent ||
+        (contract.analyzed && !contract.rawSummary)
+      ) {
         console.log("[ContractAnalysis] Fetching contract details...");
         setIsLoadingDetails(true);
         try {
@@ -83,13 +129,19 @@ export function ContractAnalysis({
   const handleGenerateReview = async () => {
     if (isGeneratingReview) return; // Prevent multiple clicks
 
-    console.log("[ContractAnalysis] Starting review generation for contract:", contract.id);
+    console.log(
+      "[ContractAnalysis] Starting review generation for contract:",
+      contract.id
+    );
     setIsGeneratingReview(true);
     toast.success("Generating review...");
 
     try {
       await storeHandleGenerateReview(contract.id);
-      console.log("[ContractAnalysis] Review generation completed for contract:", contract.id);
+      console.log(
+        "[ContractAnalysis] Review generation completed for contract:",
+        contract.id
+      );
     } catch (error) {
       console.error("[ContractAnalysis] Review generation failed:", error);
     } finally {
@@ -107,7 +159,7 @@ export function ContractAnalysis({
 
     console.log("[ContractAnalysis] Starting comparison generation:", {
       contract1: contract.id,
-      contract2: comparisonContract
+      contract2: comparisonContract,
     });
     setIsGeneratingComparison(true);
     toast.success("Generating comparison...");
@@ -280,127 +332,31 @@ export function ContractAnalysis({
             >
               <ScrollArea className="h-full">
                 <div className="p-6 space-y-6">
-                  {isLoadingDetails ? (
-                    <div className="text-center py-12">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
-                      <p className="text-stone-600">Loading contract details...</p>
-                    </div>
-                  ) : contract.summary ? (
+                  {contract.rawSummary ? (
                     <>
-                      {/* Parsed Clauses - Key Information */}
-                      {contract.parsedClauses &&
-                      contract.parsedClauses.length > 0 ? (
-                        <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                          <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
-                            <Sparkles className="h-5 w-5 text-teal-600" />
-                            Key Contract Clauses
-                          </h3>
-                          <div className="space-y-4">
-                            {contract.parsedClauses.map((clause, index) => (
-                              <div
-                                key={index}
-                                className="border-b border-stone-100 pb-4 last:border-0 last:pb-0"
-                              >
-                                <p className="text-sm font-medium text-teal-700 mb-1">
-                                  {clause.section}
-                                </p>
-                                <p className="text-sm text-stone-700 leading-relaxed">
-                                  {clause.summary}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
+                      <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+                        <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
+                          <Sparkles className="h-5 w-5 text-teal-600" />
+                          Key Contract Clauses
+                        </h3>
+                        <div className="space-y-4">
+                          {Object.entries(
+                            parseContractString(contract.rawSummary)
+                          ).map(([key, value], index) => (
+                            <div
+                              key={index}
+                              className="border-b border-stone-100 pb-4 last:border-0 last:pb-0"
+                            >
+                              <p className="text-sm font-medium text-teal-700 mb-1">
+                                {key}
+                              </p>
+                              <p className="text-sm text-stone-700 leading-relaxed">
+                                {value}
+                              </p>
+                            </div>
+                          ))}
                         </div>
-                      ) : (
-                        /* Fallback to original Key Information if parsing fails */
-                        <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                          <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
-                            <Sparkles className="h-5 w-5 text-teal-600" />
-                            Key Information
-                          </h3>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Job Title
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.jobTitle}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Employer
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.employer}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Salary
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.salary}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Working Hours
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.workingHours}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Leave Days
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.leaveDays}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Notice Period
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.noticePeriod}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* CTA for Review */}
-                      {!contract.hasReview && (
-                        <div className="bg-gradient-to-br from-teal-50 to-amber-50/50 rounded-2xl border border-teal-200 p-6">
-                          <div className="flex items-start gap-4">
-                            <div className="h-12 w-12 bg-gradient-to-br from-teal-600 to-teal-700 rounded-xl flex items-center justify-center shrink-0 shadow-lg shadow-teal-200">
-                              <ShieldAlert
-                                className="h-6 w-6 text-amber-100"
-                                strokeWidth={2.5}
-                              />
-                            </div>
-                            <div className="flex-1">
-                              <h3 className="text-lg mb-2 text-stone-900">
-                                Get Full Analysis & Comparison
-                              </h3>
-                              <p className="text-sm text-stone-600 mb-4 leading-relaxed">
-                                Unlock detailed risk assessment, MOM compliance
-                                check, negotiation strategies, and the ability
-                                to compare with other contracts.
-                              </p>
-                              <Button
-                                onClick={handleUnlockReview}
-                                className="bg-teal-600 hover:bg-teal-700 cursor-pointer"
-                              >
-                                <Lock className="h-4 w-4 mr-2" />
-                                Unlock Full Access for $0.99
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                      </div>
                     </>
                   ) : (
                     <div className="text-center py-12">
@@ -421,8 +377,8 @@ export function ContractAnalysis({
                       <p className="text-stone-600">Loading review data...</p>
                     </div>
                   ) : contract.hasReview &&
-                  contract.reviewIssues &&
-                  contract.reviewIssues.length > 0 ? (
+                    contract.reviewIssues &&
+                    contract.reviewIssues.length > 0 ? (
                     <div className="space-y-4">
                       {contract.reviewIssues.map((reviewItem, index) => (
                         <div
