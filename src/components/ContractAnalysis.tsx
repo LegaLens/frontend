@@ -83,11 +83,15 @@ export function ContractAnalysis({
   const handleGenerateReview = async () => {
     if (isGeneratingReview) return; // Prevent multiple clicks
 
+    console.log("[ContractAnalysis] Starting review generation for contract:", contract.id);
     setIsGeneratingReview(true);
     toast.success("Generating review...");
 
     try {
       await storeHandleGenerateReview(contract.id);
+      console.log("[ContractAnalysis] Review generation completed for contract:", contract.id);
+    } catch (error) {
+      console.error("[ContractAnalysis] Review generation failed:", error);
     } finally {
       setIsGeneratingReview(false);
     }
@@ -101,11 +105,18 @@ export function ContractAnalysis({
       return;
     }
 
+    console.log("[ContractAnalysis] Starting comparison generation:", {
+      contract1: contract.id,
+      contract2: comparisonContract
+    });
     setIsGeneratingComparison(true);
     toast.success("Generating comparison...");
 
     try {
       await storeHandleUnlockComparison(contract.id, comparisonContract);
+      console.log("[ContractAnalysis] Comparison generation completed");
+    } catch (error) {
+      console.error("[ContractAnalysis] Comparison generation failed:", error);
     } finally {
       setIsGeneratingComparison(false);
     }

@@ -60,13 +60,22 @@ export function ContractComparison({
   const handleGenerateComparison = async () => {
     if (!contract1Id || !contract2Id || isGenerating) return;
 
+    console.log("[ContractComparison] Starting comparison generation:", {
+      contract1: contract1Id,
+      contract1Name: contract1?.name,
+      contract2: contract2Id,
+      contract2Name: contract2?.name
+    });
+
     setIsGenerating(true);
     toast.success("Generating comparison...");
 
     try {
       await handleUnlockComparison(contract1Id, contract2Id);
+      console.log("[ContractComparison] Comparison generated successfully");
       toast.success("Comparison generated successfully!");
     } catch (error: any) {
+      console.error("[ContractComparison] Comparison generation failed:", error);
       toast.error(error.message || "Failed to generate comparison");
     } finally {
       setIsGenerating(false);
