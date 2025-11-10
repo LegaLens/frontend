@@ -67,6 +67,24 @@ export function ContractAnalysis({
 
   // If Stripe redirects back with ?checkout=success&contract_id=..., mark as unlocked
   useEffect(() => {
+    const waitForPaymentConfirmation = async () => {
+      const maxAttempts = 10; // number of retries
+      const intervalMs = 1500; // 1.5 seconds between retries
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const res = await fetch(
+          `${import.meta.env.VITE_BACKEND_BASE_URL}/contracts/${contract.id}/status`,
+          {
+            headers: { "X-User-Token": local ?? "" },
+          }
+        );
+        const data = await res.json();
+
+        if (data.upgraded) return true; // payment confirmed
+        await new Promise((r) => setTimeout(r, intervalMs));
+      }
+      return false; // payment still not confirmed after retries
+    };
   if (handledCheckout) return;
 
   const params = new URLSearchParams(window.location.search);
@@ -80,21 +98,14 @@ export function ContractAnalysis({
     // 2️⃣ Confirm with backend
     (async () => {
       try {
-        const res = await fetch(
-          `${import.meta.env.VITE_BACKEND_BASE_URL}/contracts/${contract.id}/status`,
-          {
-            headers: { "X-User-Token": local ?? "" },
-          }
-        );
-        const data = await res.json();
+        const confirmed = await waitForPaymentConfirmation();
 
-        if (!data.upgraded) {
-          // Rollback if backend says not unlocked
-          toast.error("Payment failed to register. Please contact support.");
-          // Optional rollback action if you have it
-          // storeHandleLockReview(contract.id);
-        } else {
+        if (confirmed) {
           toast.success("Payment successful — content unlocked.");
+        } else {
+          toast.error(
+            "Payment not yet confirmed. Try refreshing in a few seconds or contact support."
+          );
         }
       } catch (err) {
         console.error(err);
