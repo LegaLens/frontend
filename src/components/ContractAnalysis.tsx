@@ -73,6 +73,8 @@ export function ContractAnalysis({
     const checkoutSuccess = params.get("checkout") === "success";
     const contractId = params.get("contract_id");
 
+    console.log("Checking for checkout success...", { checkoutSuccess, contractId });
+    console.log("Current contract ID:", contract.id);
     if (checkoutSuccess && contractId === contract.id) {
       (async () => {
         try {
