@@ -67,11 +67,15 @@ export function ContractAnalysis({
 
   // If Stripe redirects back with ?checkout=success&contract_id=..., mark as unlocked
   useEffect(() => {
-    const waitForPaymentConfirmation = async () => {
-      const maxAttempts = 10; // number of retries
-      const intervalMs = 1500; // 1.5 seconds between retries
+  if (handledCheckout) return;
 
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+  const params = new URLSearchParams(window.location.search);
+  const checkoutSuccess = params.get("checkout") === "success";
+  const contractId = params.get("contract_id");
+
+  if (checkoutSuccess && contractId === contract.id) {
+    (async () => {
+      try {
         const res = await fetch(
           `${import.meta.env.VITE_BACKEND_BASE_URL}/contracts/${contract.id}/status`,
           {
@@ -80,38 +84,18 @@ export function ContractAnalysis({
         );
         const data = await res.json();
 
-        if (data.upgraded) return true; // payment confirmed
-        await new Promise((r) => setTimeout(r, intervalMs));
-      }
-      return false; // payment still not confirmed after retries
-    };
-  if (handledCheckout) return;
-
-  const params = new URLSearchParams(window.location.search);
-  const checkoutSuccess = params.get("checkout") === "success";
-  const contractId = params.get("contract_id");
-
-  if (checkoutSuccess && contractId === contract.id) {
-    // 1️⃣ Optimistically unlock in frontend state
-    storeHandleUnlockReview(contract.id);
-
-    // 2️⃣ Confirm with backend
-    (async () => {
-      try {
-        const confirmed = await waitForPaymentConfirmation();
-
-        if (confirmed) {
+        if (data.upgraded) {
+          // Unlock the contract in the frontend state
+          storeHandleUnlockReview(contract.id);
           toast.success("Payment successful — content unlocked.");
         } else {
-          toast.error(
-            "Payment not yet confirmed. Try refreshing in a few seconds or contact support."
-          );
+          toast.error("Payment not confirmed. Please refresh or contact support.");
         }
       } catch (err) {
         console.error(err);
         toast.error("Unable to verify payment status. Try refreshing.");
       } finally {
-        // Remove query params
+        // Clean URL so this effect doesn't run again
         const cleanUrl = window.location.pathname + window.location.hash;
         window.history.replaceState({}, "", cleanUrl);
         setHandledCheckout(true);
@@ -119,7 +103,7 @@ export function ContractAnalysis({
     })();
   }
 }, [contract.id, handledCheckout, storeHandleUnlockReview, local]);
- 
+
   const handleUnlockReview = async () => {
     if (isCheckingOut) return;
     setIsCheckingOut(true);
