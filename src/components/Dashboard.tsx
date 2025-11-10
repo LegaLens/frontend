@@ -328,7 +328,10 @@ export function Dashboard({
                         )}
                         {contract.status === "failed" && (
                           <div className="flex items-center gap-1">
-                            <AlertCircle className="h-3 w-3" strokeWidth={2.5} />
+                            <AlertCircle
+                              className="h-3 w-3"
+                              strokeWidth={2.5}
+                            />
                             <span>Failed</span>
                           </div>
                         )}
@@ -347,12 +350,12 @@ export function Dashboard({
                           <div className="flex gap-1">
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
-                                contract.summary
+                                contract.rawSummary
                                   ? "bg-teal-50 text-teal-700 border border-teal-200"
                                   : "bg-stone-100 text-stone-500 border border-stone-200"
                               }`}
                             >
-                              Summary {contract.summary ? "✓" : ""}
+                              Summary {contract.rawSummary ? "✓" : ""}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
@@ -385,11 +388,12 @@ export function Dashboard({
                         ? "bg-red-600 hover:bg-red-700"
                         : "bg-teal-600 hover:bg-teal-700"
                     }`}
-                    disabled={
-                      contract.status === "processing"
-                    }
+                    disabled={contract.status === "processing"}
                     onClick={() => {
-                      if (contract.status === "uploaded" || contract.status === "failed") {
+                      if (
+                        contract.status === "uploaded" ||
+                        contract.status === "failed"
+                      ) {
                         onAnalyzeContract(contract.id);
                         // Note: toast is now handled in the store if needed
                       } else if (contract.status === "completed") {

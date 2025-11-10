@@ -21,10 +21,7 @@ import {
   SelectValue,
 } from "./ui/select";
 import { toast } from "sonner";
-import {
-  parseSummaryClauses,
-  type Contract,
-} from "../store/slices/contractSlice";
+import { type Contract } from "../store/slices/contractSlice";
 import { ScaleIcon } from "./ScaleIcon";
 import { useAuth, useContract } from "../store";
 

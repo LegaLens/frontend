@@ -55,66 +55,66 @@ export type Contract = {
 };
 
 // Helper function to parse summary clauses
-export function parseSummaryClauses(input: any): Clause[] {
-  const items: Clause[] = [];
+// export function parseSummaryClauses(input: any): Clause[] {
+//   const items: Clause[] = [];
 
-  // If input is already an array of Clause objects, return it
-  if (Array.isArray(input)) {
-    return input.map((item) => ({
-      section: String(item.section || item.title || "").trim(),
-      summary: String(
-        item.summary || item.description || item.content || ""
-      ).trim(),
-    }));
-  }
+//   // If input is already an array of Clause objects, return it
+//   if (Array.isArray(input)) {
+//     return input.map((item) => ({
+//       section: String(item.section || item.title || "").trim(),
+//       summary: String(
+//         item.summary || item.description || item.content || ""
+//       ).trim(),
+//     }));
+//   }
 
-  // If input is a string, try to parse it
-  if (typeof input === "string") {
-    let cleanInput = input.trim();
+//   // If input is a string, try to parse it
+//   if (typeof input === "string") {
+//     let cleanInput = input.trim();
 
-    // Try to parse as JSON array first
-    try {
-      if (cleanInput.startsWith("[") && cleanInput.endsWith("]")) {
-        const parsed = JSON.parse(cleanInput);
-        if (Array.isArray(parsed)) {
-          return parseSummaryClauses(parsed); // Recursively parse
-        }
-      }
-    } catch (e) {
-      console.log("Not a JSON array, trying pattern matching...");
-    }
+//     // Try to parse as JSON array first
+//     try {
+//       if (cleanInput.startsWith("[") && cleanInput.endsWith("]")) {
+//         const parsed = JSON.parse(cleanInput);
+//         if (Array.isArray(parsed)) {
+//           return parseSummaryClauses(parsed); // Recursively parse
+//         }
+//       }
+//     } catch (e) {
+//       console.log("Not a JSON array, trying pattern matching...");
+//     }
 
-    // Fallback: Split by double semicolon or newlines
-    const parts = cleanInput
-      .split(/;;|\n\n/)
-      .filter((p) => p.trim().length > 0);
+//     // Fallback: Split by double semicolon or newlines
+//     const parts = cleanInput
+//       .split(/;;|\n\n/)
+//       .filter((p) => p.trim().length > 0);
 
-    for (const part of parts) {
-      // Try to extract section and summary
-      const sectionMatch = part.match(/^(.+?):\s*(.+)$/);
+//     for (const part of parts) {
+//       // Try to extract section and summary
+//       const sectionMatch = part.match(/^(.+?):\s*(.+)$/);
 
-      if (sectionMatch && sectionMatch[1] && sectionMatch[2]) {
-        items.push({
-          section: sectionMatch[1].trim(),
-          summary: sectionMatch[2].trim(),
-        });
-      }
-    }
-  }
+//       if (sectionMatch && sectionMatch[1] && sectionMatch[2]) {
+//         items.push({
+//           section: sectionMatch[1].trim(),
+//           summary: sectionMatch[2].trim(),
+//         });
+//       }
+//     }
+//   }
 
-  // If input is an object with a clauses array
-  if (
-    input &&
-    typeof input === "object" &&
-    input.clauses &&
-    Array.isArray(input.clauses)
-  ) {
-    return parseSummaryClauses(input.clauses);
-  }
+//   // If input is an object with a clauses array
+//   if (
+//     input &&
+//     typeof input === "object" &&
+//     input.clauses &&
+//     Array.isArray(input.clauses)
+//   ) {
+//     return parseSummaryClauses(input.clauses);
+//   }
 
-  console.log("Parsed summary clauses:", items.length);
-  return items;
-}
+//   console.log("Parsed summary clauses:", items.length);
+//   return items;
+// }
 
 // Helper function to parse review issues
 export function parseReviewIssues(input: any): ReviewIssue[] {
@@ -701,19 +701,11 @@ export const createContractSlice: StateCreator<
 
       console.log("[Store] Summary data received:", rawResult);
 
-      // Parse the summary clauses
-      const parsedClauses = parseSummaryClauses(rawResult);
-      console.log("[Store] Parsed summary clauses:", parsedClauses.length);
-
-      // Step 3: update the contract with the backend result
       const { contracts: currentContracts } = get();
       const updatedContract = {
         status: "completed" as const,
         analyzed: true,
-        summary: rawResult,
-        parsedClauses: parsedClauses,
-        rawSummary:
-          typeof rawResult === "string" ? rawResult : JSON.stringify(rawResult),
+        rawSummary: rawResult,
       };
 
       const completedContracts = currentContracts.map((c) =>
