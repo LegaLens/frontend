@@ -1,1 +1,11 @@
 node_modules/
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.auth/
+.env.test
+
+# Build outputs
+/dist/
+/build/
