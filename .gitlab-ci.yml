@@ -1,5 +1,6 @@
 stages:
   - build
+  - test
   - deploy
 
 image: node:22
@@ -29,6 +30,36 @@ build:
     expire_in: 1 hour
   only:
     - main
+
+# Optional E2E Testing with Playwright
+e2e-tests:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.56.1-jammy
+  cache:
+    paths:
+      - node_modules/
+  variables:
+    PLAYWRIGHT_BASE_URL: $FRONTEND_URL
+  before_script:
+    - npm ci
+    - npx playwright install --with-deps chromium
+  script:
+    - echo "Running E2E tests with Playwright..."
+    - npm run test:e2e
+  artifacts:
+    when: always
+    paths:
+      - playwright-report/
+      - test-results/
+    expire_in: 7 days
+    reports:
+      junit: playwright-report/results.json
+  when: manual
+  allow_failure: true
+  only:
+    - main
+  needs:
+    - build
 
 deploy:
   stage: deploy
