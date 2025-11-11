@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   FileText,
@@ -8,24 +8,24 @@ import {
   Lock,
   Sparkles,
   ArrowLeftRight,
-} from "lucide-react";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
-import { ScrollArea } from "./ui/scroll-area";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+} from 'lucide-react';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
+import { ScrollArea } from './ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "./ui/select";
-import { toast } from "sonner";
-import { type Contract } from "../store/slices/contractSlice";
-import { ScaleIcon } from "./ScaleIcon";
-import { useAuth, useContract } from "../store";
-import { loadStripe } from "@stripe/stripe-js";
-import { getToken } from "../utils/tokenStorage";
+} from './ui/select';
+import { toast } from 'sonner';
+import { type Contract } from '../store/slices/contractSlice';
+import { ScaleIcon } from './ScaleIcon';
+import { useAuth, useContract } from '../store';
+import { loadStripe } from '@stripe/stripe-js';
+import { getToken } from '../utils/tokenStorage';
 
 // Load Stripe publishable key from environment
 const stripePromise = loadStripe(
@@ -41,7 +41,7 @@ function parseContractString(input: string): ParsedContract {
   const result: ParsedContract = {};
 
   // Split by the delimiter ';;'
-  const segments = input.split(";;");
+  const segments = input.split(';;');
 
   for (const segment of segments) {
     const trimmedSegment = segment.trim();
@@ -62,7 +62,7 @@ function parseContractString(input: string): ParsedContract {
     }
 
     // Remove square brackets from the value if they exist
-    valuePart = valuePart.replace(/\[/g, "").replace(/\]/g, "");
+    valuePart = valuePart.replace(/\[/g, '').replace(/\]/g, '');
 
     result[key] = valuePart;
   }
@@ -113,7 +113,7 @@ export function ContractAnalysis({
         !contract.fileContent ||
         (contract.analyzed && !contract.rawSummary)
       ) {
-        console.log("[ContractAnalysis] Fetching contract details...");
+        console.log('[ContractAnalysis] Fetching contract details...');
         setIsLoadingDetails(true);
         try {
           await fetchContractDetails(contract.id);
@@ -124,34 +124,40 @@ export function ContractAnalysis({
     };
 
     loadDetails();
-  }, [contract.id]); // Only re-run if contract ID changes
+  }, [
+    contract.id,
+    contract.analyzed,
+    contract.fileContent,
+    contract.rawSummary,
+    fetchContractDetails,
+  ]); // Only re-run if contract ID changes
 
   // Post-payment verification
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const checkoutSuccess = params.get("checkout") === "success";
-    const contractId = params.get("contract_id");
+    const checkoutSuccess = params.get('checkout') === 'success';
+    const contractId = params.get('contract_id');
 
     if (!checkoutSuccess || contractId !== contract.id) return;
 
     const verifyUpgrade = async () => {
       try {
-        const local = localStorage.getItem("legalens_user");
+        const token = getToken();
         const res = await fetch(
           `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${
             contract.id
           }`,
-          { headers: { "X-User-Token": local ?? "" } }
+          { headers: { 'X-User-Token': token ?? '' } }
         );
         const data = await res.json();
 
         if (data.metadata?.is_upgraded) {
           storeHandleUnlockReview(contract.id);
-          toast.success("Payment successful — content unlocked.");
+          toast.success('Payment successful — content unlocked.');
           clearInterval(intervalId);
         }
       } catch (err) {
-        console.error("Error verifying upgrade:", err);
+        console.error('Error verifying upgrade:', err);
       }
     };
 
@@ -167,19 +173,19 @@ export function ContractAnalysis({
     if (isCheckingOut) return;
     setIsCheckingOut(true);
     try {
-      const local = localStorage.getItem("legalens_user");
+      const token = getToken();
       const res = await fetch(
         `${
           import.meta.env.VITE_BACKEND_BASE_URL
         }/upgrade-contract/call-payment-intent`,
         {
-          method: "POST",
+          method: 'POST',
           headers: {
-            "Content-Type": "application/json",
-            "X-User-Token": local ?? "",
+            'Content-Type': 'application/json',
+            'X-User-Token': token ?? '',
           },
           body: JSON.stringify({
-            priceType: "unlock_review",
+            priceType: 'unlock_review',
             contract_id: contract.id,
             successUrl: `${window.location.origin}${window.location.pathname}?checkout=success&contract_id=${contract.id}`,
             cancelUrl: window.location.href,
@@ -189,14 +195,14 @@ export function ContractAnalysis({
 
       const data = await res.json();
       if (!res.ok || !data.sessionId) {
-        throw new Error(data?.message || "Failed to create checkout session");
+        throw new Error(data?.message || 'Failed to create checkout session');
       }
 
       // Redirect to Stripe Checkout
       window.location.assign(data.sessionId);
     } catch (err) {
       console.error(err);
-      toast.error("Unable to start checkout. Please try again.");
+      toast.error('Unable to start checkout. Please try again.');
     } finally {
       setIsCheckingOut(false);
     }
@@ -206,20 +212,20 @@ export function ContractAnalysis({
     if (isGeneratingReview) return; // Prevent multiple clicks
 
     console.log(
-      "[ContractAnalysis] Starting review generation for contract:",
+      '[ContractAnalysis] Starting review generation for contract:',
       contract.id
     );
     setIsGeneratingReview(true);
-    toast.success("Generating review...");
+    toast.success('Generating review...');
 
     try {
       await storeHandleGenerateReview(contract.id);
       console.log(
-        "[ContractAnalysis] Review generation completed for contract:",
+        '[ContractAnalysis] Review generation completed for contract:',
         contract.id
       );
     } catch (error) {
-      console.error("[ContractAnalysis] Review generation failed:", error);
+      console.error('[ContractAnalysis] Review generation failed:', error);
     } finally {
       setIsGeneratingReview(false);
     }
@@ -229,22 +235,22 @@ export function ContractAnalysis({
     if (isGeneratingComparison) return; // Prevent multiple clicks
 
     if (!comparisonContract) {
-      toast.error("Please select a contract to compare with");
+      toast.error('Please select a contract to compare with');
       return;
     }
 
-    console.log("[ContractAnalysis] Starting comparison generation:", {
+    console.log('[ContractAnalysis] Starting comparison generation:', {
       contract1: contract.id,
       contract2: comparisonContract,
     });
     setIsGeneratingComparison(true);
-    toast.success("Generating comparison...");
+    toast.success('Generating comparison...');
 
     try {
       await storeHandleUnlockComparison(contract.id, comparisonContract);
-      console.log("[ContractAnalysis] Comparison generation completed");
+      console.log('[ContractAnalysis] Comparison generation completed');
     } catch (error) {
-      console.error("[ContractAnalysis] Comparison generation failed:", error);
+      console.error('[ContractAnalysis] Comparison generation failed:', error);
     } finally {
       setIsGeneratingComparison(false);
     }
@@ -253,8 +259,6 @@ export function ContractAnalysis({
   const selectedComparisonContract = contracts.find(
     (c) => c.id === comparisonContract
   );
-  const isComparisonUnlocked =
-    comparisonContract && contract.comparedWith?.includes(comparisonContract);
   const comparisonData =
     comparisonContract && contract.comparisons?.[comparisonContract];
 
@@ -283,7 +287,7 @@ export function ContractAnalysis({
                     {contract.name}
                   </h1>
                   <p className="text-xs text-stone-500">
-                    Uploaded{" "}
+                    Uploaded{' '}
                     {new Date(contract.uploadDate).toLocaleDateString()}
                   </p>
                 </div>
@@ -320,7 +324,7 @@ export function ContractAnalysis({
                   <p
                     key={i}
                     className="text-[15px] text-stone-800 leading-7 mb-4 indent-8"
-                    style={{ textAlign: "justify" }}
+                    style={{ textAlign: 'justify' }}
                   >
                     {para.trim()}
                   </p>
@@ -519,8 +523,8 @@ export function ContractAnalysis({
                       >
                         <Sparkles className="h-4 w-4 mr-2" />
                         {isGeneratingReview
-                          ? "Generating..."
-                          : "Generate Review"}
+                          ? 'Generating...'
+                          : 'Generate Review'}
                       </Button>
                     </div>
                   ) : (
@@ -578,8 +582,8 @@ export function ContractAnalysis({
                           >
                             <Lock className="h-4 w-4 mr-2" />
                             {isCheckingOut
-                              ? "Processing..."
-                              : "Unlock for $0.99"}
+                              ? 'Processing...'
+                              : 'Unlock for $0.99'}
                           </Button>
                           <p className="text-xs text-stone-500 mt-4">
                             One-time payment • Unlocks Review + Comparison
@@ -651,8 +655,8 @@ export function ContractAnalysis({
                           >
                             <Lock className="h-4 w-4 mr-2" />
                             {isCheckingOut
-                              ? "Processing..."
-                              : "Unlock for $0.99"}
+                              ? 'Processing...'
+                              : 'Unlock for $0.99'}
                           </Button>
                           <p className="text-xs text-stone-500 mt-4">
                             One-time payment • Unlocks Review + Comparison
@@ -683,7 +687,7 @@ export function ContractAnalysis({
                           </div>
                           <div>
                             <p className="text-xs text-stone-600 leading-relaxed">
-                              Compare this contract with other{" "}
+                              Compare this contract with other{' '}
                               <span className="font-medium text-teal-700">
                                 paid contracts
                               </span>
@@ -870,8 +874,8 @@ export function ContractAnalysis({
                               >
                                 <Sparkles className="h-4 w-4 mr-2" />
                                 {isGeneratingComparison
-                                  ? "Generating..."
-                                  : "Generate Comparison"}
+                                  ? 'Generating...'
+                                  : 'Generate Comparison'}
                               </Button>
                             </div>
                           )}

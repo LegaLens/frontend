@@ -1,5 +1,5 @@
-import { type StateCreator } from "zustand";
-import { toast } from "sonner";
+import { type StateCreator } from 'zustand';
+import { toast } from 'sonner';
 
 export interface DashboardState {
   dragActive: boolean;
@@ -33,8 +33,8 @@ export const createDashboardSlice: StateCreator<
 > = (set, get) => ({
   dragActive: false,
   profileDialogOpen: false,
-  editName: "",
-  editEmail: "",
+  editName: '',
+  editEmail: '',
   setDragActive: (active) => set({ dragActive: active }),
   setProfileDialogOpen: (open) => set({ profileDialogOpen: open }),
   setEditName: (name) => set({ editName: name }),
@@ -42,9 +42,9 @@ export const createDashboardSlice: StateCreator<
   handleDrag: (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
+    if (e.type === 'dragenter' || e.type === 'dragover') {
       set({ dragActive: true });
-    } else if (e.type === "dragleave") {
+    } else if (e.type === 'dragleave') {
       set({ dragActive: false });
     }
   },
@@ -63,27 +63,27 @@ export const createDashboardSlice: StateCreator<
     }
   },
   handleFile: (file: File, onUploadContract) => {
-    if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
+    if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
       onUploadContract(file);
       toast.success(
         'Contract uploaded successfully! Click "Analyze Contract" to start analysis.'
       );
     } else {
-      toast.error("Please upload a PDF file");
+      toast.error('Please upload a PDF file');
     }
   },
   handleSaveProfile: (onUpdateProfile) => {
     const { editName, editEmail } = get();
     if (!editName.trim() || !editEmail.trim()) {
-      toast.error("Please fill in all fields");
+      toast.error('Please fill in all fields');
       return;
     }
-    if (!editEmail.includes("@")) {
-      toast.error("Please enter a valid email");
+    if (!editEmail.includes('@')) {
+      toast.error('Please enter a valid email');
       return;
     }
     onUpdateProfile(editName.trim(), editEmail.trim());
     set({ profileDialogOpen: false });
-    toast.success("Profile updated successfully!");
+    toast.success('Profile updated successfully!');
   },
 });

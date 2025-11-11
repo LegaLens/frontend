@@ -1,4 +1,4 @@
-import type { StateCreator } from "zustand";
+import type { StateCreator } from 'zustand';
 import {
   storeToken,
   getToken,
@@ -8,8 +8,8 @@ import {
   removeUser,
   clearAuth,
   type StoredUser,
-} from "../../utils/tokenStorage";
-import { apiGet, apiPost } from "../../utils/apiClient";
+} from '../../utils/tokenStorage';
+import { apiGet, apiPost } from '../../utils/apiClient';
 
 export interface User {
   id: string;
@@ -59,21 +59,20 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     }
   },
   handleLogin: () => {
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === 'basic';
 
     if (isBasicAuth) {
       // Basic auth mode - redirect to login page
-      window.location.href = "/login";
+      window.location.href = '/login';
     } else {
       // Cognito login
-      window.location.href =
-        `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`;
+      window.location.href = `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`;
     }
   },
   handleLogout: (setContracts, navigate) => {
     get().logout();
     setContracts([]);
-    localStorage.removeItem("legalens_user");
+    localStorage.removeItem('legalens_user');
     window.location.href = `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogout`;
   },
   handleUpdateProfile: (name, email) => {
@@ -82,7 +81,7 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     get().updateProfile(name, email);
   },
   handleLoginWithNavigate: (navigate) => {
-    console.log("[Auth] Handling login with navigate");
+    console.log('[Auth] Handling login with navigate');
     console.log(import.meta.env.VITE_BACKEND_BASE_URL);
     // const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
 
@@ -90,22 +89,21 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
     //   // Basic auth mode - use React Router navigation
     //   navigate("/login");
     // } else {
-      // Cognito login
-      window.location.href =
-        `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`;
+    // Cognito login
+    window.location.href = `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`;
     // }
   },
   handleBasicLogin: (email, password) => {
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === 'basic';
     if (!isBasicAuth) return false;
 
-    if (email === "admin" && password === "admin") {
+    if (email === 'admin' && password === 'admin') {
       const adminUser = {
-        id: "admin",
-        email: "admin@local",
-        name: "Admin User",
+        id: 'admin',
+        email: 'admin@local',
+        name: 'Admin User',
       };
-      const basicToken = "basic_auth_token";
+      const basicToken = 'basic_auth_token';
       get().login(adminUser, basicToken);
       return true;
     }
@@ -113,7 +111,7 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
   },
   initializeAuth: async (navigate) => {
     set({ isAuthLoading: true });
-    
+
     // Check if we have user stored (session-based auth)
     const storedUser = getUser();
 
@@ -125,12 +123,12 @@ export const createAuthSlice: StateCreator<AuthState> = (set, get) => ({
       return;
     }
 
-    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === "basic";
+    const isBasicAuth = (import.meta as any).env?.VITE_AUTH_MODE === 'basic';
 
     if (isBasicAuth) {
       // Basic auth mode - stay on home page, user needs to login manually
       set({ isAuthLoading: false });
-      navigate("/");
+      navigate('/');
     } else {
       // No stored user - session will be checked via API call
       set({ isAuthLoading: false });

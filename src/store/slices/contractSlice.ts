@@ -1,5 +1,5 @@
-import type { StateCreator } from "zustand";
-import { apiPost, apiGet } from "../../utils/apiClient";
+import type { StateCreator } from 'zustand';
+import { apiPost, apiGet } from '../../utils/apiClient';
 
 // Clause type for parsed contract summary
 export type Clause = {
@@ -26,7 +26,7 @@ export type Contract = {
   id: string;
   name: string;
   uploadDate: string;
-  status: "uploaded" | "processing" | "completed" | "failed";
+  status: 'uploaded' | 'processing' | 'completed' | 'failed';
   analyzed?: boolean;
   fileContent?: string;
   parsedClauses?: Clause[];
@@ -34,15 +34,6 @@ export type Contract = {
   hasReview?: boolean;
   reviewIssues?: ReviewIssue[];
   rawReview?: string;
-  riskAssessment?: {
-    overallRisk: "low" | "medium" | "high";
-    issues: Array<{
-      severity: "low" | "medium" | "high";
-      clause: string;
-      issue: string;
-      suggestion: string;
-    }>;
-  };
   comparedWith?: string[];
   comparisons?: {
     [contractId: string]: {
@@ -123,26 +114,26 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
   // If input is already an array of ReviewIssue objects, return it
   if (Array.isArray(input)) {
     return input.map((item) => ({
-      section: String(item.section || "").trim(),
-      issue: String(item.issue || "").trim(),
-      recommendation: String(item.recommendation || "").trim(),
+      section: String(item.section || '').trim(),
+      issue: String(item.issue || '').trim(),
+      recommendation: String(item.recommendation || '').trim(),
     }));
   }
 
   // If input is a string, try to parse it
-  if (typeof input === "string") {
-    let cleanInput = input.trim();
+  if (typeof input === 'string') {
+    const cleanInput = input.trim();
 
     // Try to parse as JSON array first
     try {
-      if (cleanInput.startsWith("[") && cleanInput.endsWith("]")) {
+      if (cleanInput.startsWith('[') && cleanInput.endsWith(']')) {
         const parsed = JSON.parse(cleanInput);
         if (Array.isArray(parsed)) {
           return parseReviewIssues(parsed); // Recursively parse
         }
       }
     } catch (e) {
-      console.log("Not a JSON array, trying pattern matching...");
+      console.log('Not a JSON array, trying pattern matching...');
     }
 
     // Fallback: Split by double semicolon or newlines
@@ -160,9 +151,9 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
 
       if (sectionMatch || issueMatch || recommendationMatch) {
         items.push({
-          section: sectionMatch?.[1]?.trim() || "General",
-          issue: issueMatch?.[1]?.trim() || "",
-          recommendation: recommendationMatch?.[1]?.trim() || "",
+          section: sectionMatch?.[1]?.trim() || 'General',
+          issue: issueMatch?.[1]?.trim() || '',
+          recommendation: recommendationMatch?.[1]?.trim() || '',
         });
       }
     }
@@ -171,20 +162,20 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
   // If input is an object with an issues array
   if (
     input &&
-    typeof input === "object" &&
+    typeof input === 'object' &&
     input.issues &&
     Array.isArray(input.issues)
   ) {
     return input.issues.map((issue: any) => ({
-      section: String(issue.clause || issue.section || "").trim(),
-      issue: String(issue.issue || "").trim(),
+      section: String(issue.clause || issue.section || '').trim(),
+      issue: String(issue.issue || '').trim(),
       recommendation: String(
-        issue.suggestion || issue.recommendation || ""
+        issue.suggestion || issue.recommendation || ''
       ).trim(),
     }));
   }
 
-  console.log("Parsed review items:", items.length);
+  console.log('Parsed review items:', items.length);
   return items;
 }
 
@@ -199,7 +190,7 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
   }
 
   console.log(
-    "Parsing comparison input (first 300 chars):",
+    'Parsing comparison input (first 300 chars):',
     cleanInput.substring(0, 300)
   );
 
@@ -208,7 +199,7 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
   // Try to parse as JSON array first (most reliable)
   try {
     // Check if the entire input is a valid JSON array
-    if (cleanInput.startsWith("[") && cleanInput.endsWith("]")) {
+    if (cleanInput.startsWith('[') && cleanInput.endsWith(']')) {
       const parsed = JSON.parse(cleanInput);
       if (Array.isArray(parsed)) {
         // Check if it's an array of arrays (proper format)
@@ -216,28 +207,28 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
           parsed.forEach((item, index) => {
             if (Array.isArray(item) && item.length >= 3) {
               items.push({
-                section: String(item[0] || "").trim(),
-                contract1: String(item[1] || "").trim(),
-                contract2: String(item[2] || "").trim(),
+                section: String(item[0] || '').trim(),
+                contract1: String(item[1] || '').trim(),
+                contract2: String(item[2] || '').trim(),
               });
               console.log(`Parsed item ${index + 1}:`, {
                 section: item[0],
-                contract1: String(item[1]).substring(0, 50) + "...",
-                contract2: String(item[2]).substring(0, 50) + "...",
+                contract1: String(item[1]).substring(0, 50) + '...',
+                contract2: String(item[2]).substring(0, 50) + '...',
               });
             }
           });
-          console.log("Total parsed items (JSON array):", items.length);
+          console.log('Total parsed items (JSON array):', items.length);
           return items;
         }
       }
     }
   } catch (e) {
-    console.log("Not a JSON array, trying pattern matching...");
+    console.log('Not a JSON array, trying pattern matching...');
   }
 
   // Fallback: Split by ;; to get individual comparison items
-  const parts = cleanInput.split(";;").filter((p) => p.trim().length > 0);
+  const parts = cleanInput.split(';;').filter((p) => p.trim().length > 0);
 
   for (const part of parts) {
     const trimmedPart = part.trim();
@@ -248,14 +239,14 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
       const parsed = JSON.parse(trimmedPart);
       if (Array.isArray(parsed) && parsed.length >= 3) {
         items.push({
-          section: String(parsed[0] || "").trim(),
-          contract1: String(parsed[1] || "").trim(),
-          contract2: String(parsed[2] || "").trim(),
+          section: String(parsed[0] || '').trim(),
+          contract1: String(parsed[1] || '').trim(),
+          contract2: String(parsed[2] || '').trim(),
         });
         console.log(`Parsed item ${items.length}:`, {
           section: parsed[0],
-          contract1: String(parsed[1]).substring(0, 50) + "...",
-          contract2: String(parsed[2]).substring(0, 50) + "...",
+          contract1: String(parsed[1]).substring(0, 50) + '...',
+          contract2: String(parsed[2]).substring(0, 50) + '...',
         });
         continue;
       }
@@ -270,12 +261,12 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
     let start = -1;
 
     for (let i = 0; i < trimmedPart.length; i++) {
-      if (trimmedPart[i] === "[") {
+      if (trimmedPart[i] === '[') {
         if (depth === 0) {
           start = i;
         }
         depth++;
-      } else if (trimmedPart[i] === "]") {
+      } else if (trimmedPart[i] === ']') {
         depth--;
         if (depth === 0 && start !== -1) {
           brackets.push({
@@ -289,14 +280,14 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
     }
 
     if (brackets.length >= 3) {
-      let section = brackets[0]?.content.trim() || "";
-      let contract1 = brackets[1]?.content.trim() || "";
-      let contract2 = brackets[2]?.content.trim() || "";
+      let section = brackets[0]?.content.trim() || '';
+      let contract1 = brackets[1]?.content.trim() || '';
+      let contract2 = brackets[2]?.content.trim() || '';
 
       // Clean up quotes
-      section = section.replace(/^['"]/, "").replace(/['"]$/, "").trim();
-      contract1 = contract1.replace(/^['"]/, "").replace(/['"]$/, "").trim();
-      contract2 = contract2.replace(/^['"]/, "").replace(/['"]$/, "").trim();
+      section = section.replace(/^['"]/, '').replace(/['"]$/, '').trim();
+      contract1 = contract1.replace(/^['"]/, '').replace(/['"]$/, '').trim();
+      contract2 = contract2.replace(/^['"]/, '').replace(/['"]$/, '').trim();
 
       if (section && contract1 && contract2) {
         items.push({
@@ -307,28 +298,28 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
 
         console.log(`Parsed item ${items.length}:`, {
           section,
-          contract1: contract1.substring(0, 50) + "...",
-          contract2: contract2.substring(0, 50) + "...",
+          contract1: contract1.substring(0, 50) + '...',
+          contract2: contract2.substring(0, 50) + '...',
         });
       }
     } else {
       console.warn(
-        "Could not parse part (found " + brackets.length + " brackets):",
+        'Could not parse part (found ' + brackets.length + ' brackets):',
         trimmedPart.substring(0, 100)
       );
     }
   }
 
-  console.log("Total parsed items:", items.length);
+  console.log('Total parsed items:', items.length);
   return items;
 }
 
 // Constants from environment variables
 export const BACKEND_BASE_URL =
-  import.meta.env.VITE_BACKEND_BASE_URL || "https://api.legalens.org";
+  import.meta.env.VITE_BACKEND_BASE_URL || 'https://api.legalens.org';
 export const UPLOAD_CONTRACT_API =
   import.meta.env.VITE_UPLOAD_CONTRACT_API ||
-  "https://api.legalens.org/upload-contract";
+  'https://api.legalens.org/upload-contract';
 
 export interface ContractState {
   // State
@@ -370,8 +361,8 @@ export const createContractSlice: StateCreator<
   // Initial state
   contracts: [],
   selectedContract: null,
-  activeTab: "summary",
-  comparisonContract: "",
+  activeTab: 'summary',
+  comparisonContract: '',
 
   // Simple setters
   setContracts: (contracts: Contract[]) => set({ contracts }),
@@ -386,13 +377,13 @@ export const createContractSlice: StateCreator<
 
   // Load contracts from localStorage
   loadContractsFromStorage: () => {
-    const storedContracts = localStorage.getItem("legalens_contracts");
+    const storedContracts = localStorage.getItem('legalens_contracts');
     if (storedContracts) {
       try {
         const contracts = JSON.parse(storedContracts);
         set({ contracts });
       } catch (error) {
-        console.error("Failed to parse contracts from localStorage:", error);
+        console.error('Failed to parse contracts from localStorage:', error);
       }
     }
   },
@@ -400,7 +391,7 @@ export const createContractSlice: StateCreator<
   // Fetch contracts from backend API
   fetchContractsFromBackend: async (userId: string) => {
     try {
-      console.log("[Contracts] Fetching contracts for user:", userId);
+      console.log('[Contracts] Fetching contracts for user:', userId);
 
       // Call the backend API with user_id query parameter
       const response = await apiGet<{
@@ -425,16 +416,16 @@ export const createContractSlice: StateCreator<
       }>(`/documents/api/v1/extracts/?user_id=${userId}&limit=100`);
 
       if (!response.ok || !response.data) {
-        console.error("[Contracts] Failed to fetch contracts:", response.error);
+        console.error('[Contracts] Failed to fetch contracts:', response.error);
         // Fall back to localStorage if API fails
         get().loadContractsFromStorage();
         return;
       }
 
       console.log(
-        "[Contracts] Fetched",
+        '[Contracts] Fetched',
         response.data.extracts?.length || 0,
-        "contracts from backend"
+        'contracts from backend'
       );
 
       // Map backend response to frontend Contract type
@@ -443,21 +434,21 @@ export const createContractSlice: StateCreator<
           id: extract.id,
           name: extract.metadata.file_name,
           uploadDate: extract.created_at || new Date().toISOString(),
-          status: extract.metadata.analysed ? "completed" : "uploaded",
+          status: extract.metadata.analysed ? 'completed' : 'uploaded',
           analyzed: extract.metadata.analysed,
           hasReview: extract.metadata.is_upgraded,
-          fileContent: "", // Will be loaded when viewing the contract
+          fileContent: '', // Will be loaded when viewing the contract
         })
       );
 
       // Update state and save to localStorage as backup
       set({ contracts });
-      localStorage.setItem("legalens_contracts", JSON.stringify(contracts));
+      localStorage.setItem('legalens_contracts', JSON.stringify(contracts));
 
-      console.log("[Contracts] Successfully loaded contracts from backend");
+      console.log('[Contracts] Successfully loaded contracts from backend');
     } catch (error) {
       console.error(
-        "[Contracts] Error fetching contracts from backend:",
+        '[Contracts] Error fetching contracts from backend:',
         error
       );
       // Fall back to localStorage if there's an error
@@ -469,7 +460,7 @@ export const createContractSlice: StateCreator<
   fetchContractDetails: async (contractId: string) => {
     try {
       console.log(
-        "[Contract Details] Fetching details for contract:",
+        '[Contract Details] Fetching details for contract:',
         contractId
       );
 
@@ -477,7 +468,7 @@ export const createContractSlice: StateCreator<
       const contract = contracts.find((c) => c.id === contractId);
 
       if (!contract) {
-        console.error("[Contract Details] Contract not found in store");
+        console.error('[Contract Details] Contract not found in store');
         return;
       }
 
@@ -497,46 +488,57 @@ export const createContractSlice: StateCreator<
       }>(`/documents/api/v1/extracts/${contractId}`);
 
       if (extractResponse.ok && extractResponse.data) {
-        console.log("[Contract Details] Fetched extract details");
+        console.log('[Contract Details] Fetched extract details');
 
         const updatedContract: Partial<Contract> = {
-          fileContent: extractResponse.data.content?.text || "",
+          fileContent: extractResponse.data.content?.text || '',
           analyzed: extractResponse.data.metadata?.analysed || false,
           hasReview: extractResponse.data.metadata?.is_upgraded || false,
         };
 
         // Step 2: Fetch summary if analyzed
         if (extractResponse.data.metadata?.analysed) {
-          console.log("[Contract Details] Fetching summary analysis...");
+          console.log('[Contract Details] Fetching summary analysis...');
           const summaryResponse = await apiPost<{ result: any }>(
-            "/contract-analysis/get_analysis/",
+            '/contract-analysis/get_analysis/',
             {
               extract_id: contractId,
-              analysis_type: "summary",
+              analysis_type: 'summary',
             }
           );
 
           if (summaryResponse.ok && summaryResponse.data) {
-            console.log("[Contract Details] Fetched summary");
+            console.log('[Contract Details] Fetched summary');
             updatedContract.rawSummary = summaryResponse.data.result;
-            updatedContract.status = "completed";
+            updatedContract.status = 'completed';
           }
         }
 
         // Step 3: Fetch review if upgraded
         if (extractResponse.data.metadata?.is_upgraded) {
-          console.log("[Contract Details] Fetching review analysis...");
+          console.log('[Contract Details] Fetching review analysis...');
           const reviewResponse = await apiPost<{ result: any }>(
-            "/contract-analysis/get_analysis/",
+            '/contract-analysis/get_analysis/',
             {
               extract_id: contractId,
-              analysis_type: "review",
+              analysis_type: 'review',
             }
           );
 
           if (reviewResponse.ok && reviewResponse.data) {
-            console.log("[Contract Details] Fetched review");
-            updatedContract.riskAssessment = reviewResponse.data.result;
+            console.log('[Contract Details] Fetched review');
+            const rawResult = reviewResponse.data.result;
+            // Parse the review issues
+            const parsedReviewIssues = parseReviewIssues(rawResult);
+            console.log(
+              '[Contract Details] Parsed review issues:',
+              parsedReviewIssues.length
+            );
+            updatedContract.reviewIssues = parsedReviewIssues;
+            updatedContract.rawReview =
+              typeof rawResult === 'string'
+                ? rawResult
+                : JSON.stringify(rawResult);
           }
         }
 
@@ -552,16 +554,16 @@ export const createContractSlice: StateCreator<
         });
 
         localStorage.setItem(
-          "legalens_contracts",
+          'legalens_contracts',
           JSON.stringify(updatedContracts)
         );
         console.log(
-          "[Contract Details] Successfully loaded all contract details"
+          '[Contract Details] Successfully loaded all contract details'
         );
       }
     } catch (error) {
       console.error(
-        "[Contract Details] Error fetching contract details:",
+        '[Contract Details] Error fetching contract details:',
         error
       );
     }
@@ -570,36 +572,36 @@ export const createContractSlice: StateCreator<
   // Upload contract with analysis
   handleUploadContract: async (file: File, userId: string) => {
     const formData = new FormData();
-    formData.append("file", file);
-    formData.append("enable_ocr", "true");
+    formData.append('file', file);
+    formData.append('enable_ocr', 'true');
 
     try {
       // Step 1: Upload contract
       // Note: FormData uploads need special handling - use raw fetch but with token
-      const token = (await import("../../utils/tokenStorage")).getToken();
+      const token = (await import('../../utils/tokenStorage')).getToken();
       const headers: HeadersInit = {
-        "X-Cognito-User": userId || "guest_user",
+        'X-Cognito-User': userId || 'guest_user',
       };
 
       if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
+        headers['Authorization'] = `Bearer ${token}`;
       }
 
       const response = await fetch(`${UPLOAD_CONTRACT_API}/contract/upload`, {
-        method: "POST",
+        method: 'POST',
         headers,
-        credentials: token ? "same-origin" : "include",
+        credentials: token ? 'same-origin' : 'include',
         body: formData,
       });
 
       const raw = await response.text();
       if (!response.ok) {
-        console.error("Upload error response:", raw);
+        console.error('Upload error response:', raw);
         let parsed;
         try {
           parsed = JSON.parse(raw);
         } catch {}
-        throw new Error(parsed?.message || "Upload failed");
+        throw new Error(parsed?.message || 'Upload failed');
       }
 
       const data = JSON.parse(raw);
@@ -609,37 +611,37 @@ export const createContractSlice: StateCreator<
         id: data.extract_id || Date.now().toString(),
         name: data.metadata?.file_name || file.name,
         uploadDate: data.created_at || new Date().toISOString(),
-        status: "uploaded",
+        status: 'uploaded',
         analyzed: false,
-        fileContent: data.content?.text || "", // Store the extracted text content
+        fileContent: data.content?.text || '', // Store the extracted text content
       };
 
       const { contracts } = get();
       const updatedContracts = [...contracts, newContract];
       set({ contracts: updatedContracts });
       localStorage.setItem(
-        "legalens_contracts",
+        'legalens_contracts',
         JSON.stringify(updatedContracts)
       );
 
       // Step 3: Kick off analysis immediately
       const analysisResp = await apiPost<{ result: any }>(
-        "/contract-analysis/get_analysis/",
+        '/contract-analysis/get_analysis/',
         {
           extract_id: newContract.id,
-          analysis_type: "summary",
+          analysis_type: 'summary',
         }
       );
 
       if (!analysisResp.ok || !analysisResp.data) {
-        console.error("Analysis failed:", analysisResp.error);
-        throw new Error(analysisResp.error || "Analysis request failed");
+        console.error('Analysis failed:', analysisResp.error);
+        throw new Error(analysisResp.error || 'Analysis request failed');
       }
 
       const analysisData = analysisResp.data;
       const rawResult = analysisData.result || analysisData;
 
-      console.log("[Store] Upload analysis data received:", rawResult);
+      console.log('[Store] Upload analysis data received:', rawResult);
 
       // Step 4: Update contract with results
       const { contracts: currentContracts } = get();
@@ -647,7 +649,7 @@ export const createContractSlice: StateCreator<
         c.id === newContract.id
           ? {
               ...c,
-              status: "completed" as const,
+              status: 'completed' as const,
               analyzed: true,
               rawSummary: rawResult,
             }
@@ -655,13 +657,13 @@ export const createContractSlice: StateCreator<
       );
       set({ contracts: finalContracts });
       localStorage.setItem(
-        "legalens_contracts",
+        'legalens_contracts',
         JSON.stringify(finalContracts)
       );
 
-      console.log("✅ Upload + Analysis complete");
+      console.log('✅ Upload + Analysis complete');
     } catch (err: any) {
-      console.error("❌ Upload/analysis failed:", err);
+      console.error('❌ Upload/analysis failed:', err);
       alert(`Upload failed: ${err.message}`);
     }
   },
@@ -671,39 +673,39 @@ export const createContractSlice: StateCreator<
     // Step 1: mark the contract as processing
     const { contracts, selectedContract } = get();
     const processingContracts = contracts.map((c) =>
-      c.id === contractId ? { ...c, status: "processing" as const } : c
+      c.id === contractId ? { ...c, status: 'processing' as const } : c
     );
     set({ contracts: processingContracts });
     localStorage.setItem(
-      "legalens_contracts",
+      'legalens_contracts',
       JSON.stringify(processingContracts)
     );
 
     try {
-      console.log("[Store] Generating summary for contract:", contractId);
+      console.log('[Store] Generating summary for contract:', contractId);
 
       // Step 2: call your Django API
       const response = await apiPost<{ result: any }>(
-        "/contract-analysis/get_analysis/",
+        '/contract-analysis/get_analysis/',
         {
           extract_id: contractId,
-          analysis_type: "summary",
+          analysis_type: 'summary',
         }
       );
 
       if (!response.ok || !response.data) {
-        console.error("Backend error:", response.error);
-        throw new Error(response.error || "Analysis request failed");
+        console.error('Backend error:', response.error);
+        throw new Error(response.error || 'Analysis request failed');
       }
 
       const data = response.data;
       const rawResult = data.result || data;
 
-      console.log("[Store] Summary data received:", rawResult);
+      console.log('[Store] Summary data received:', rawResult);
 
       const { contracts: currentContracts } = get();
       const updatedContract = {
-        status: "completed" as const,
+        status: 'completed' as const,
         analyzed: true,
         rawSummary: rawResult,
       };
@@ -724,20 +726,20 @@ export const createContractSlice: StateCreator<
       });
 
       localStorage.setItem(
-        "legalens_contracts",
+        'legalens_contracts',
         JSON.stringify(completedContracts)
       );
 
-      console.log("[Store] Summary generation completed successfully");
+      console.log('[Store] Summary generation completed successfully');
     } catch (err: any) {
-      console.error("[Store] Error during contract analysis:", err);
+      console.error('[Store] Error during contract analysis:', err);
       const { contracts: currentContracts } = get();
       const failedContracts = currentContracts.map((c) =>
-        c.id === contractId ? { ...c, status: "failed" as const } : c
+        c.id === contractId ? { ...c, status: 'failed' as const } : c
       );
       set({ contracts: failedContracts });
       localStorage.setItem(
-        "legalens_contracts",
+        'legalens_contracts',
         JSON.stringify(failedContracts)
       );
       alert(`Analysis failed: ${err.message}`);
@@ -754,7 +756,7 @@ export const createContractSlice: StateCreator<
     );
     set({ contracts: updatedContracts });
     localStorage.setItem(
-      "legalens_contracts",
+      'legalens_contracts',
       JSON.stringify(updatedContracts)
     );
 
@@ -766,35 +768,34 @@ export const createContractSlice: StateCreator<
   // Generate review
   handleGenerateReview: async (contractId: string) => {
     try {
-      console.log("[Store] Generating review for contract:", contractId);
+      console.log('[Store] Generating review for contract:', contractId);
       const response = await apiPost<{ result: any }>(
-        "/contract-analysis/get_analysis/",
+        '/contract-analysis/get_analysis/',
         {
           extract_id: contractId,
-          analysis_type: "review",
+          analysis_type: 'review',
         }
       );
 
       if (!response.ok || !response.data) {
-        throw new Error(response.error || "Failed to generate review");
+        throw new Error(response.error || 'Failed to generate review');
       }
 
       const data = response.data;
       const rawResult = data.result || data;
 
-      console.log("[Store] Review data received:", rawResult);
+      console.log('[Store] Review data received:', rawResult);
 
       // Parse the review issues
       const parsedReviewIssues = parseReviewIssues(rawResult);
-      console.log("[Store] Parsed review issues:", parsedReviewIssues.length);
+      console.log('[Store] Parsed review issues:', parsedReviewIssues.length);
 
       const { contracts, selectedContract } = get();
       const updatedContract = {
         hasReview: true,
-        riskAssessment: rawResult,
         reviewIssues: parsedReviewIssues,
         rawReview:
-          typeof rawResult === "string" ? rawResult : JSON.stringify(rawResult),
+          typeof rawResult === 'string' ? rawResult : JSON.stringify(rawResult),
       };
 
       const updatedContracts = contracts.map((c) =>
@@ -813,13 +814,13 @@ export const createContractSlice: StateCreator<
       });
 
       localStorage.setItem(
-        "legalens_contracts",
+        'legalens_contracts',
         JSON.stringify(updatedContracts)
       );
 
-      console.log("[Store] Review generation completed successfully");
+      console.log('[Store] Review generation completed successfully');
     } catch (err: any) {
-      console.error("[Store] Review generation failed:", err);
+      console.error('[Store] Review generation failed:', err);
       alert(`Review generation failed: ${err.message}`);
     }
   },
@@ -827,12 +828,12 @@ export const createContractSlice: StateCreator<
   // Unlock comparison
   handleUnlockComparison: async (contractId1: string, contractId2: string) => {
     try {
-      console.log("[Store] Generating comparison:", {
+      console.log('[Store] Generating comparison:', {
         contractId1,
         contractId2,
       });
       const response = await apiPost<{ result: any }>(
-        "/contract-analysis/get_comparison/",
+        '/contract-analysis/get_comparison/',
         {
           extract_1_id: contractId1,
           extract_2_id: contractId2,
@@ -840,7 +841,7 @@ export const createContractSlice: StateCreator<
       );
 
       if (!response.ok || !response.data) {
-        throw new Error(response.error || "Failed to generate comparison");
+        throw new Error(response.error || 'Failed to generate comparison');
       }
 
       const data = response.data;
@@ -848,13 +849,13 @@ export const createContractSlice: StateCreator<
       const { contracts, selectedContract } = get();
       const rawResult = data.result || data;
 
-      console.log("[Store] Comparison data received");
+      console.log('[Store] Comparison data received');
 
       // Parse the comparison result
       const parsedItems =
-        typeof rawResult === "string" ? parseComparisonItems(rawResult) : [];
+        typeof rawResult === 'string' ? parseComparisonItems(rawResult) : [];
 
-      console.log("[Store] Parsed comparison items:", parsedItems.length);
+      console.log('[Store] Parsed comparison items:', parsedItems.length);
 
       const comparisonResult = {
         rawResult: rawResult,
@@ -902,13 +903,13 @@ export const createContractSlice: StateCreator<
       });
 
       localStorage.setItem(
-        "legalens_contracts",
+        'legalens_contracts',
         JSON.stringify(updatedContracts)
       );
 
-      console.log("[Store] Comparison generation completed successfully");
+      console.log('[Store] Comparison generation completed successfully');
     } catch (err: any) {
-      console.error("[Store] Comparison generation failed:", err);
+      console.error('[Store] Comparison generation failed:', err);
       alert(`Comparison failed: ${err.message}`);
     }
   },

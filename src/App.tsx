@@ -1,19 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect } from 'react';
 import {
   BrowserRouter,
   Routes,
   Route,
   useNavigate,
   Navigate,
-} from "react-router-dom";
-import { Home } from "./components/Home";
-import { Dashboard } from "./components/Dashboard";
-import { ContractAnalysis } from "./components/ContractAnalysis";
-import { Toaster } from "./components/ui/sonner";
-import { useAuth, useContract } from "./store";
-import type { User } from "./store/slices/authSlice";
-import type { Contract } from "./store/slices/contractSlice";
-import { apiGet, apiPost } from "./utils/apiClient";
+} from 'react-router-dom';
+import { Home } from './components/Home';
+import { Dashboard } from './components/Dashboard';
+import { ContractAnalysis } from './components/ContractAnalysis';
+import { Toaster } from './components/ui/sonner';
+import { useAuth, useContract } from './store';
+import type { User } from './store/slices/authSlice';
+import type { Contract } from './store/slices/contractSlice';
+import { apiGet } from './utils/apiClient';
 
 // Types
 export type { User, Contract };
@@ -34,7 +34,6 @@ function AppRoutes() {
     user,
     isAuthLoading,
     login,
-    handleLogin,
     handleLogout,
     handleUpdateProfile,
     handleLoginWithNavigate,
@@ -49,9 +48,6 @@ function AppRoutes() {
     fetchContractsFromBackend,
     handleUploadContract,
     handleAnalyzeContract,
-    handleUnlockReview,
-    handleGenerateReview,
-    handleUnlockComparison,
     handleViewAnalysis,
   } = useContract();
 
@@ -62,20 +58,20 @@ function AppRoutes() {
     const init = async () => {
       // First, try to get user from session (backend handles OAuth)
       try {
-        console.log("[Auth] Checking for authenticated session...");
-        const response = await apiGet<User>("/account-service/session");
+        console.log('[Auth] Checking for authenticated session...');
+        const response = await apiGet<User>('/account-service/session');
 
         if (response.ok && response.data) {
-          const userData = (response.data as any).user || response.data;
+          const userData = response.data;
           console.log(
-            "[Auth] Found authenticated session, user:",
+            '[Auth] Found authenticated session, user:',
             userData.email
           );
           login(userData);
           return;
         }
-      } catch (error) {
-        console.log("[Auth] No authenticated session found");
+      } catch {
+        console.log('[Auth] No authenticated session found');
       }
 
       // Fall back to checking localStorage
@@ -87,11 +83,11 @@ function AppRoutes() {
   // Load contracts from backend when user is authenticated
   useEffect(() => {
     if (user && user.id) {
-      console.log("[App] User authenticated, fetching contracts from backend");
+      console.log('[App] User authenticated, fetching contracts from backend');
       fetchContractsFromBackend(user.id);
     } else {
       console.log(
-        "[App] No user authenticated, loading contracts from localStorage"
+        '[App] No user authenticated, loading contracts from localStorage'
       );
       loadContractsFromStorage();
     }
@@ -99,7 +95,7 @@ function AppRoutes() {
 
   // Wrapper functions to match expected signatures
   const onUploadContract = (file: File) =>
-    handleUploadContract(file, user?.id || "guest_user");
+    handleUploadContract(file, user?.id || 'guest_user');
   const onViewAnalysis = (contract: Contract) =>
     handleViewAnalysis(contract, navigate);
 
@@ -196,9 +192,9 @@ function AppRoutes() {
                 contract={selectedContract}
                 contracts={contracts.filter(
                   (c) =>
-                    c.status === "completed" && c.id !== selectedContract.id
+                    c.status === 'completed' && c.id !== selectedContract.id
                 )}
-                onBack={() => navigate("/dashboard")}
+                onBack={() => navigate('/dashboard')}
               />
             ) : (
               <Navigate to="/" replace />
@@ -219,7 +215,7 @@ function AuthCallback({
   onLogin: (user: User, token?: string) => void;
 }) {
   const navigate = useNavigate();
-  const [status, setStatus] = useState<string>("Checking authentication...");
+  const [status, setStatus] = useState<string>('Checking authentication...');
 
   useEffect(() => {
     // Backend now handles OAuth callback directly and redirects to /dashboard
@@ -227,26 +223,26 @@ function AuthCallback({
     // Check if user is authenticated via session
     const checkAuth = async () => {
       try {
-        console.log("[AuthCallback] Checking for authenticated session...");
-        const response = await apiGet<User>("/account-service/user");
+        console.log('[AuthCallback] Checking for authenticated session...');
+        const response = await apiGet<User>('/account-service/user');
 
         if (response.ok && response.data) {
           console.log(
-            "[AuthCallback] Found authenticated session, user:",
+            '[AuthCallback] Found authenticated session, user:',
             response.data.email
           );
-          setStatus("Login successful! Redirecting...");
+          setStatus('Login successful! Redirecting...');
           onLogin(response.data);
-          setTimeout(() => navigate("/dashboard", { replace: true }), 100);
+          setTimeout(() => navigate('/dashboard', { replace: true }), 100);
         } else {
-          console.error("[AuthCallback] No authenticated session found");
-          setStatus("Authentication failed. Redirecting to login...");
-          setTimeout(() => navigate("/"), 2000);
+          console.error('[AuthCallback] No authenticated session found');
+          setStatus('Authentication failed. Redirecting to login...');
+          setTimeout(() => navigate('/'), 2000);
         }
       } catch (error) {
-        console.error("[AuthCallback] Error checking authentication:", error);
-        setStatus("Authentication error. Redirecting to login...");
-        setTimeout(() => navigate("/"), 2000);
+        console.error('[AuthCallback] Error checking authentication:', error);
+        setStatus('Authentication error. Redirecting to login...');
+        setTimeout(() => navigate('/'), 2000);
       }
     };
 

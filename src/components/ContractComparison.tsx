@@ -1,18 +1,18 @@
-import { useState } from "react";
-import { ArrowLeft, ArrowLeftRight, CheckCircle2, Info } from "lucide-react";
-import { Button } from "./ui/button";
-import { Alert, AlertDescription } from "./ui/alert";
+import { useState } from 'react';
+import { ArrowLeft, ArrowLeftRight, CheckCircle2, Info } from 'lucide-react';
+import { Button } from './ui/button';
+import { Alert, AlertDescription } from './ui/alert';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "./ui/select";
-import { toast } from "sonner";
-import type { Contract } from "../store/slices/contractSlice";
-import type { User } from "../store/slices/authSlice";
-import { useContract } from "../store";
+} from './ui/select';
+import { toast } from 'sonner';
+import type { Contract } from '../store/slices/contractSlice';
+import type { User } from '../store/slices/authSlice';
+import { useContract } from '../store';
 
 type ContractComparisonProps = {
   contracts: Contract[];
@@ -25,8 +25,8 @@ export function ContractComparison({
   user,
   onBack,
 }: ContractComparisonProps) {
-  const [contract1Id, setContract1Id] = useState<string>("");
-  const [contract2Id, setContract2Id] = useState<string>("");
+  const [contract1Id, setContract1Id] = useState<string>('');
+  const [contract2Id, setContract2Id] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
 
   const { handleUnlockComparison, contracts: storeContracts } = useContract();
@@ -45,7 +45,7 @@ export function ContractComparison({
     existingComparison.parsedItems.length > 0;
 
   // Debug logging
-  console.log("ContractComparison Debug:", {
+  console.log('ContractComparison Debug:', {
     contract1Id,
     contract2Id,
     contract1Name: contract1?.name,
@@ -60,23 +60,26 @@ export function ContractComparison({
   const handleGenerateComparison = async () => {
     if (!contract1Id || !contract2Id || isGenerating) return;
 
-    console.log("[ContractComparison] Starting comparison generation:", {
+    console.log('[ContractComparison] Starting comparison generation:', {
       contract1: contract1Id,
       contract1Name: contract1?.name,
       contract2: contract2Id,
-      contract2Name: contract2?.name
+      contract2Name: contract2?.name,
     });
 
     setIsGenerating(true);
-    toast.success("Generating comparison...");
+    toast.success('Generating comparison...');
 
     try {
       await handleUnlockComparison(contract1Id, contract2Id);
-      console.log("[ContractComparison] Comparison generated successfully");
-      toast.success("Comparison generated successfully!");
+      console.log('[ContractComparison] Comparison generated successfully');
+      toast.success('Comparison generated successfully!');
     } catch (error: any) {
-      console.error("[ContractComparison] Comparison generation failed:", error);
-      toast.error(error.message || "Failed to generate comparison");
+      console.error(
+        '[ContractComparison] Comparison generation failed:',
+        error
+      );
+      toast.error(error.message || 'Failed to generate comparison');
     } finally {
       setIsGenerating(false);
     }
@@ -160,8 +163,8 @@ export function ContractComparison({
               >
                 <ArrowLeftRight className="h-4 w-4 mr-2" />
                 {isGenerating
-                  ? "Generating Comparison..."
-                  : "Generate Detailed Comparison"}
+                  ? 'Generating Comparison...'
+                  : 'Generate Detailed Comparison'}
               </Button>
             </div>
           )}

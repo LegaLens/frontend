@@ -6,9 +6,9 @@ import {
   Clock3,
   Play,
   FileText,
-} from "lucide-react";
-import { Button } from "./ui/button";
-import { ScaleIcon } from "./ScaleIcon";
+} from 'lucide-react';
+import { Button } from './ui/button';
+import { ScaleIcon } from './ScaleIcon';
 
 type HomeProps = {
   onGetStarted: () => void;
@@ -32,7 +32,11 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
             </span>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onLogin} className="cursor-pointer">
+            <Button
+              variant="ghost"
+              onClick={onLogin}
+              className="cursor-pointer"
+            >
               Log In
             </Button>
             <Button onClick={onGetStarted}>Get Started</Button>

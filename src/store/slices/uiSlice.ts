@@ -1,16 +1,16 @@
-import { type StateCreator } from "zustand";
+import { type StateCreator } from 'zustand';
 
 export interface UiState {
-  theme: "light" | "dark";
+  theme: 'light' | 'dark';
   sidebarOpen: boolean;
   toggleTheme: () => void;
   setSidebarOpen: (open: boolean) => void;
 }
 
 export const createUiSlice: StateCreator<UiState> = (set) => ({
-  theme: "light",
+  theme: 'light',
   sidebarOpen: false,
   toggleTheme: () =>
-    set((state) => ({ theme: state.theme === "light" ? "dark" : "light" })),
+    set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
 });

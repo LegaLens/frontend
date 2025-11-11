@@ -1,19 +1,19 @@
-import { create } from "zustand";
-import { devtools } from "zustand/middleware";
-import { createAuthSlice } from "./slices/authSlice";
-import { createUiSlice } from "./slices/uiSlice";
-import { createDashboardSlice } from "./slices/dashboardSlice";
-import { createContractSlice } from "./slices/contractSlice";
-import type { AuthState } from "./slices/authSlice";
-import type { UiState } from "./slices/uiSlice";
-import type { DashboardState } from "./slices/dashboardSlice";
+import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
+import { createAuthSlice } from './slices/authSlice';
+import { createUiSlice } from './slices/uiSlice';
+import { createDashboardSlice } from './slices/dashboardSlice';
+import { createContractSlice } from './slices/contractSlice';
+import type { AuthState } from './slices/authSlice';
+import type { UiState } from './slices/uiSlice';
+import type { DashboardState } from './slices/dashboardSlice';
 import type {
   ContractState,
   Contract,
   Clause,
   ReviewIssue,
   ComparisonItem,
-} from "./slices/contractSlice";
+} from './slices/contractSlice';
 
 // Combined store interface
 interface AppStore extends AuthState, UiState, DashboardState, ContractState {
@@ -30,7 +30,7 @@ export const useAppStore = create<AppStore>()(
       ...createContractSlice(...a),
     }),
     {
-      name: "app-store",
+      name: 'app-store',
     }
   )
 );
