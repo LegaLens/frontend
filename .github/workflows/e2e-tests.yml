@@ -1,0 +1,64 @@
+name: E2E Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  test:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+        
+    - name: Install dependencies
+      working-directory: ./frontend
+      run: npm ci
+      
+    - name: Install Playwright Browsers
+      working-directory: ./frontend
+      run: npx playwright install --with-deps chromium
+      
+    - name: Run Playwright tests
+      working-directory: ./frontend
+      env:
+        # Set these as GitHub Secrets in your repository
+        TEST_COGNITO_EMAIL: ${{ secrets.TEST_COGNITO_EMAIL }}
+        TEST_COGNITO_PASSWORD: ${{ secrets.TEST_COGNITO_PASSWORD }}
+        PLAYWRIGHT_BASE_URL: https://legalens.org  # Change to your staging/prod URL
+        CI: true
+      run: npm run test:e2e
+      
+    - name: Upload test results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: playwright-report
+        path: frontend/playwright-report/
+        retention-days: 30
+        
+    - name: Upload test videos
+      uses: actions/upload-artifact@v4
+      if: failure()
+      with:
+        name: test-videos
+        path: frontend/test-results/
+        retention-days: 7
+        
+    - name: Comment PR with test results
+      uses: daun/playwright-report-comment@v3
+      if: always() && github.event_name == 'pull_request'
+      with:
+        report-path: frontend/playwright-report
