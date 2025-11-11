@@ -196,11 +196,11 @@ export function Dashboard({
               ref={fileInputRef}
               type="file"
               className="hidden"
-              accept=".pdf"
+              accept=".pdf,.doc,.docx,.odt,.txt,.png,.jpg,.jpeg,.tiff,.bmp"
               onChange={(e) => handleChange(e, onUploadContract)}
             />
             <p className="text-xs text-stone-500 mt-4">
-              Get a free AI-powered summary • PDF files only
+              Get a free AI-powered summary • PDF, Word, images & more (Max 50MB)
             </p>
           </div>
         </div>

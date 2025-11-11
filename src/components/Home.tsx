@@ -243,11 +243,8 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
         <div className="container mx-auto px-6">
           <div className="text-center mb-16">
             <h2 className="text-4xl mb-4 text-stone-900 tracking-tight">
-              Simple, Pay-As-You-Go Pricing
+              No Credit Card Required, Pay-As-You-Need
             </h2>
-            <p className="text-xl text-stone-600 leading-relaxed">
-              Free contract summaries. Pay only for what you need.
-            </p>
           </div>
 
           <div className="max-w-5xl mx-auto">
@@ -315,102 +312,95 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
               </div>
             </div>
 
-            {/* Paid Features */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-gradient-to-br from-teal-600 to-teal-700 p-8 rounded-2xl text-white shadow-xl">
-                <div className="h-12 w-12 bg-white/20 rounded-xl flex items-center justify-center mb-4 backdrop-blur-sm">
-                  <ShieldCheck
-                    className="h-6 w-6 text-amber-100"
-                    strokeWidth={2.5}
-                  />
+            {/* Paid Features - Combined */}
+            <div className="bg-white border border-stone-200 p-8 rounded-2xl shadow-sm">
+              <div className="text-center mb-8">
+                <h3 className="text-2xl mb-3 text-stone-900">Full Contract Analysis</h3>
+                <div className="flex items-baseline justify-center gap-2">
+                  <span className="text-5xl font-bold text-stone-900">$0.99</span>
+                  <span className="text-stone-600 text-lg">per contract</span>
                 </div>
-                <h3 className="text-xl mb-2">Contract Review</h3>
-                <div className="flex items-baseline gap-2 mb-4">
-                  <span className="text-3xl">$0.99</span>
-                  <span className="text-teal-100">per review</span>
-                </div>
-                <p className="text-teal-100 mb-4 text-sm leading-relaxed">
-                  Get expert risk assessment, MOM compliance check, and
-                  negotiation strategies.
-                </p>
-                <ul className="space-y-2">
-                  <li className="flex items-start gap-2 text-sm">
-                    <CheckCircle2
-                      className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
-                      strokeWidth={2.5}
-                    />
-                    <span>Deep risk analysis</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-sm">
-                    <CheckCircle2
-                      className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
-                      strokeWidth={2.5}
-                    />
-                    <span>Unfair clause detection</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-sm">
-                    <CheckCircle2
-                      className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
-                      strokeWidth={2.5}
-                    />
-                    <span>Negotiation tips</span>
-                  </li>
-                </ul>
               </div>
 
-              <div className="bg-gradient-to-br from-amber-500 to-orange-600 p-8 rounded-2xl text-white shadow-xl">
-                <div className="h-12 w-12 bg-white/20 rounded-xl flex items-center justify-center mb-4 backdrop-blur-sm">
-                  <ArrowLeftRight
-                    className="h-6 w-6 text-amber-100"
-                    strokeWidth={2.5}
-                  />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-gradient-to-br from-teal-600 to-teal-700 p-6 rounded-xl text-white shadow-lg">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="h-10 w-10 bg-white/20 rounded-lg flex items-center justify-center">
+                      <ShieldCheck className="h-5 w-5 text-amber-100" strokeWidth={2.5} />
+                    </div>
+                    <h4 className="text-lg font-medium">Contract Review</h4>
+                  </div>
+                  <ul className="space-y-2">
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>Deep risk analysis</span>
+                    </li>
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>Unfair clause detection</span>
+                    </li>
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>MOM compliance check</span>
+                    </li>
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>Negotiation tips</span>
+                    </li>
+                  </ul>
                 </div>
-                <h3 className="text-xl mb-2">Contract Comparison</h3>
-                <div className="flex items-baseline gap-2 mb-4">
-                  <span className="text-3xl">$0.99</span>
-                  <span className="text-amber-100">per comparison</span>
-                </div>
-                <p className="text-amber-100 mb-4 text-sm leading-relaxed">
-                  Compare two contracts side-by-side to make the best career
-                  decision.
-                </p>
-                <ul className="space-y-2">
-                  <li className="flex items-start gap-2 text-sm">
-                    <CheckCircle2
-                      className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
-                      strokeWidth={2.5}
-                    />
-                    <span>Side-by-side analysis</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-sm">
-                    <CheckCircle2
-                      className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
-                      strokeWidth={2.5}
-                    />
-                    <span>Pros and cons breakdown</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-sm">
-                    <CheckCircle2
-                      className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
-                      strokeWidth={2.5}
-                    />
-                    <span>Decision recommendations</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
 
-            <div className="text-center mt-8">
-              <Button
-                size="lg"
-                className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
-                onClick={onGetStarted}
-              >
-                Get Started Free
-              </Button>
-              <p className="text-xs text-stone-500 mt-3">
-                No credit card required • Pay only when you need more
-              </p>
+                <div className="bg-gradient-to-br from-teal-600 to-teal-700 p-6 rounded-xl text-white shadow-lg">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="h-10 w-10 bg-white/20 rounded-lg flex items-center justify-center">
+                      <ArrowLeftRight className="h-5 w-5 text-amber-100" strokeWidth={2.5} />
+                    </div>
+                    <h4 className="text-lg font-medium">Contract Comparison</h4>
+                  </div>
+                  <ul className="space-y-2">
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>Side-by-side analysis</span>
+                    </li>
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>Pros and cons breakdown</span>
+                    </li>
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>Key differences highlighted</span>
+                    </li>
+                    <li className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="h-4 w-4 text-amber-200 shrink-0 mt-0.5"
+                        strokeWidth={2.5}
+                      />
+                      <span>Decision recommendations</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -439,45 +429,7 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
       {/* Footer */}
       <footer className="bg-stone-900 text-white py-12">
         <div className="container mx-auto px-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <div className="h-8 w-8 bg-teal-600 rounded-lg flex items-center justify-center">
-                  <ScaleIcon size={18} className="text-amber-100" />
-                </div>
-                <span className="text-stone-100">LegaLens</span>
-              </div>
-              <p className="text-stone-400 text-sm leading-relaxed">
-                AI-powered contract analysis for Singapore's gig economy
-                workers.
-              </p>
-            </div>
-            <div>
-              <h4 className="mb-4 text-stone-100">Product</h4>
-              <ul className="space-y-2 text-sm text-stone-400">
-                <li>Features</li>
-                <li>Pricing</li>
-                <li>FAQ</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="mb-4 text-stone-100">Company</h4>
-              <ul className="space-y-2 text-sm text-stone-400">
-                <li>About</li>
-                <li>Blog</li>
-                <li>Careers</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="mb-4 text-stone-100">Legal</h4>
-              <ul className="space-y-2 text-sm text-stone-400">
-                <li>Privacy Policy</li>
-                <li>Terms of Service</li>
-                <li>Disclaimer</li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-stone-800 pt-8 text-center text-sm text-stone-400">
+          <div className="text-center text-sm text-stone-400">
             <p>
               © 2025 LegaLens. This tool provides general information only and
               is not a substitute for professional legal advice.

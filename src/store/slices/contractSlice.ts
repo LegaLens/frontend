@@ -116,7 +116,14 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
 }
 
 // Helper function to parse contract comparison results
+// Uses the same simple approach as parseContractReview since they have identical format
 export function parseComparisonItems(input: string): ComparisonItem[] {
+  const result: ComparisonItem[] = [];
+
+  if (!input || typeof input !== 'string') {
+    return result;
+  }
+
   // Remove escaped quotes at the beginning and end if present
   let cleanInput = input.trim();
   if (cleanInput.startsWith('\\"') && cleanInput.endsWith('\\"')) {
@@ -126,128 +133,45 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
   }
 
   console.log(
-    'Parsing comparison input (first 300 chars):',
+    '[Comparison Parser] Input (first 300 chars):',
     cleanInput.substring(0, 300)
   );
 
-  const items: ComparisonItem[] = [];
+  // Split by the main delimiter ';;'
+  const sections = cleanInput.split(';;');
 
-  // Try to parse as JSON array first (most reliable)
-  try {
-    // Check if the entire input is a valid JSON array
-    if (cleanInput.startsWith('[') && cleanInput.endsWith(']')) {
-      const parsed = JSON.parse(cleanInput);
-      if (Array.isArray(parsed)) {
-        // Check if it's an array of arrays (proper format)
-        if (parsed.length > 0 && Array.isArray(parsed[0])) {
-          parsed.forEach((item, index) => {
-            if (Array.isArray(item) && item.length >= 3) {
-              items.push({
-                section: String(item[0] || '').trim(),
-                contract1: String(item[1] || '').trim(),
-                contract2: String(item[2] || '').trim(),
-              });
-              console.log(`Parsed item ${index + 1}:`, {
-                section: item[0],
-                contract1: String(item[1]).substring(0, 50) + '...',
-                contract2: String(item[2]).substring(0, 50) + '...',
-              });
-            }
-          });
-          console.log('Total parsed items (JSON array):', items.length);
-          return items;
-        }
-      }
-    }
-  } catch (e) {
-    console.log('Not a JSON array, trying pattern matching...');
-  }
+  for (const section of sections) {
+    const trimmedSection = section.trim();
+    if (!trimmedSection) continue;
 
-  // Fallback: Split by ;; to get individual comparison items
-  const parts = cleanInput.split(';;').filter((p) => p.trim().length > 0);
+    // Split by '], [' pattern to get the three parts: [section], [contract1], [contract2]
+    // This is the SAME approach used in parseContractReview
+    const parts = trimmedSection
+      .split('], [')
+      .map((part) => part.replace(/^\[|\]$/g, '').trim());
 
-  for (const part of parts) {
-    const trimmedPart = part.trim();
-    if (!trimmedPart) continue;
-
-    // Try parsing as JSON array first
-    try {
-      const parsed = JSON.parse(trimmedPart);
-      if (Array.isArray(parsed) && parsed.length >= 3) {
-        items.push({
-          section: String(parsed[0] || '').trim(),
-          contract1: String(parsed[1] || '').trim(),
-          contract2: String(parsed[2] || '').trim(),
-        });
-        console.log(`Parsed item ${items.length}:`, {
-          section: parsed[0],
-          contract1: String(parsed[1]).substring(0, 50) + '...',
-          contract2: String(parsed[2]).substring(0, 50) + '...',
-        });
-        continue;
-      }
-    } catch (e) {
-      // Not JSON, continue with bracket matching
-    }
-
-    // Match pattern: [Section], [Description1], [Description2]
-    // Using a more robust approach: find the first [, then find matching ], repeat
-    const brackets: { start: number; end: number; content: string }[] = [];
-    let depth = 0;
-    let start = -1;
-
-    for (let i = 0; i < trimmedPart.length; i++) {
-      if (trimmedPart[i] === '[') {
-        if (depth === 0) {
-          start = i;
-        }
-        depth++;
-      } else if (trimmedPart[i] === ']') {
-        depth--;
-        if (depth === 0 && start !== -1) {
-          brackets.push({
-            start,
-            end: i,
-            content: trimmedPart.substring(start + 1, i),
-          });
-          start = -1;
-        }
-      }
-    }
-
-    if (brackets.length >= 3) {
-      let section = brackets[0]?.content.trim() || '';
-      let contract1 = brackets[1]?.content.trim() || '';
-      let contract2 = brackets[2]?.content.trim() || '';
-
-      // Clean up quotes
-      section = section.replace(/^['"]/, '').replace(/['"]$/, '').trim();
-      contract1 = contract1.replace(/^['"]/, '').replace(/['"]$/, '').trim();
-      contract2 = contract2.replace(/^['"]/, '').replace(/['"]$/, '').trim();
-
-      if (section && contract1 && contract2) {
-        items.push({
-          section,
-          contract1,
-          contract2,
-        });
-
-        console.log(`Parsed item ${items.length}:`, {
-          section,
-          contract1: contract1.substring(0, 50) + '...',
-          contract2: contract2.substring(0, 50) + '...',
-        });
-      }
+    if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
+      result.push({
+        section: parts[0],
+        contract1: parts[1],
+        contract2: parts[2],
+      });
+      
+      console.log(`[Comparison Parser] Parsed item ${result.length}:`, {
+        section: parts[0],
+        contract1: parts[1].substring(0, 50) + '...',
+        contract2: parts[2].substring(0, 50) + '...',
+      });
     } else {
       console.warn(
-        'Could not parse part (found ' + brackets.length + ' brackets):',
-        trimmedPart.substring(0, 100)
+        `[Comparison Parser] Could not parse section (found ${parts.length} parts):`,
+        trimmedSection.substring(0, 100)
       );
     }
   }
 
-  console.log('Total parsed items:', items.length);
-  return items;
+  console.log('[Comparison Parser] Total parsed items:', result.length);
+  return result;
 }
 
 // Constants from environment variables

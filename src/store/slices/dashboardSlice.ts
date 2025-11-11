@@ -63,13 +63,50 @@ export const createDashboardSlice: StateCreator<
     }
   },
   handleFile: (file: File, onUploadContract) => {
-    if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+    // Check file size (50MB = 50 * 1024 * 1024 bytes)
+    const MAX_FILE_SIZE = 50 * 1024 * 1024;
+    if (file.size > MAX_FILE_SIZE) {
+      const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
+      toast.error(
+        `File size (${fileSizeMB}MB) exceeds the 50MB limit. Please compress your file and try again.`,
+        { duration: 5000 }
+      );
+      return;
+    }
+
+    // Supported file extensions
+    const supportedExtensions = [
+      '.pdf', '.doc', '.docx', '.odt', '.txt',
+      '.png', '.jpg', '.jpeg', '.tiff', '.bmp'
+    ];
+    
+    // Supported MIME types
+    const supportedMimeTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.oasis.opendocument.text',
+      'text/plain',
+      'image/png',
+      'image/jpeg',
+      'image/tiff',
+      'image/bmp'
+    ];
+
+    const fileName = file.name.toLowerCase();
+    const isValidExtension = supportedExtensions.some(ext => fileName.endsWith(ext));
+    const isValidMimeType = supportedMimeTypes.includes(file.type);
+
+    if (isValidExtension || isValidMimeType) {
       onUploadContract(file);
       toast.success(
         'Contract uploaded successfully! Click "Analyze Contract" to start analysis.'
       );
     } else {
-      toast.error('Please upload a PDF file');
+      toast.error(
+        'Unsupported file format. Please upload PDF, Word, text, or image files.',
+        { duration: 5000 }
+      );
     }
   },
   handleSaveProfile: (onUpdateProfile) => {
