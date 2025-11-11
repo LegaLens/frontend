@@ -450,23 +450,8 @@ export const createContractSlice: StateCreator<
           }
         }
 
-        // Step 3: Fetch review if upgraded
-        if (extractResponse.data.metadata?.is_upgraded) {
-          console.log('[Contract Details] Fetching review analysis...');
-          const reviewResponse = await apiPost<{ result: any }>(
-            '/contract-analysis/get_analysis/',
-            {
-              extract_id: contractId,
-              analysis_type: 'review',
-            }
-          );
-
-          if (reviewResponse.ok && reviewResponse.data) {
-            console.log('[Contract Details] Fetched review');
-            const rawResult = reviewResponse.data.result;
-            updatedContract.rawReview = rawResult;
-          }
-        }
+        // Note: Review fetching is handled separately by the component's auto-fetch useEffect
+        // to avoid blocking the UI rendering of summary and contract content
 
         // Update contract in store
         const updatedContracts = contracts.map((c) =>
