@@ -25,8 +25,10 @@ import { type Contract } from '../store/slices/contractSlice';
 import { ScaleIcon } from './ScaleIcon';
 import { useAuth, useContract } from '../store';
 import { loadStripe } from '@stripe/stripe-js';
-import { getToken } from '../utils/tokenStorage';
-import { parseContractString } from '../utils/contractParser';
+import {
+  parseContractString,
+  parseContractReview,
+} from '../utils/contractParser';
 
 // Load Stripe publishable key from environment
 const stripePromise = loadStripe(
@@ -93,6 +95,27 @@ export function ContractAnalysis({
     fetchContractDetails,
   ]); // Only re-run if contract ID changes
 
+  // Auto-fetch review data if hasReview is true but rawReview doesn't exist
+  useEffect(() => {
+    const fetchReviewIfNeeded = async () => {
+      if (contract.hasReview && !contract.rawReview) {
+        console.log('[ContractAnalysis] Auto-fetching review data...');
+        try {
+          await storeHandleGenerateReview(contract.id);
+        } catch (error) {
+          console.error('[ContractAnalysis] Auto-fetch review failed:', error);
+        }
+      }
+    };
+
+    fetchReviewIfNeeded();
+  }, [
+    contract.id,
+    contract.hasReview,
+    contract.rawReview,
+    storeHandleGenerateReview,
+  ]);
+
   // Post-payment verification
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -103,12 +126,12 @@ export function ContractAnalysis({
 
     const verifyUpgrade = async () => {
       try {
-        const token = getToken();
+        const local = localStorage.getItem('legalens_user');
         const res = await fetch(
           `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${
             contract.id
           }`,
-          { headers: { 'X-User-Token': token ?? '' } }
+          { headers: { 'X-User-Token': local ?? '' } }
         );
         const data = await res.json();
 
@@ -134,7 +157,7 @@ export function ContractAnalysis({
     if (isCheckingOut) return;
     setIsCheckingOut(true);
     try {
-      const token = getToken();
+      const local = localStorage.getItem('legalens_user');
       const res = await fetch(
         `${
           import.meta.env.VITE_BACKEND_BASE_URL
@@ -143,7 +166,7 @@ export function ContractAnalysis({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-User-Token': token ?? '',
+            'X-User-Token': local ?? '',
           },
           body: JSON.stringify({
             priceType: 'unlock_review',
@@ -412,82 +435,69 @@ export function ContractAnalysis({
             <TabsContent value="review" className="flex-1 overflow-hidden mt-0">
               <ScrollArea className="h-full">
                 <div className="p-6">
-                  {isLoadingDetails ? (
-                    <div className="text-center py-12">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
-                      <p className="text-stone-600">Loading review data...</p>
-                    </div>
-                  ) : contract.hasReview &&
-                    contract.reviewIssues &&
-                    contract.reviewIssues.length > 0 ? (
-                    <div className="space-y-4">
-                      {contract.reviewIssues.map((reviewItem, index) => (
-                        <div
-                          key={index}
-                          className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm"
-                        >
-                          <div className="flex items-start gap-3 mb-4">
-                            <AlertCircle
-                              className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
-                              strokeWidth={2.5}
-                            />
-                            <div className="flex-1">
-                              <h4 className="text-base font-medium text-stone-900 mb-2">
-                                {reviewItem.section}
-                              </h4>
+                  {contract.hasReview ? (
+                    contract.rawReview ? (
+                      <div className="space-y-4">
+                        {parseContractReview(contract.rawReview).map(
+                          (reviewItem, index) => (
+                            <div
+                              key={index}
+                              className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm"
+                            >
+                              <div className="flex items-start gap-3 mb-4">
+                                <AlertCircle
+                                  className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
+                                  strokeWidth={2.5}
+                                />
+                                <div className="flex-1">
+                                  <h4 className="text-base font-medium text-stone-900 mb-2">
+                                    {reviewItem.section}
+                                  </h4>
 
-                              {/* Issue */}
-                              <div className="mb-3">
-                                <p className="text-xs font-medium text-red-700 mb-1">
-                                  ⚠️ Issue
-                                </p>
-                                <p className="text-sm text-stone-700 leading-relaxed">
-                                  {reviewItem.issue}
-                                </p>
-                              </div>
+                                  {/* Issue */}
+                                  <div className="mb-3">
+                                    <p className="text-xs font-medium text-red-700 mb-1">
+                                      ⚠️ Issue
+                                    </p>
+                                    <p className="text-sm text-stone-700 leading-relaxed">
+                                      {reviewItem.issue}
+                                    </p>
+                                  </div>
 
-                              {/* Recommendation */}
-                              <div className="bg-teal-50 border border-teal-200 rounded-xl p-3">
-                                <p className="text-xs font-medium text-teal-900 mb-1">
-                                  💡 Recommendation
-                                </p>
-                                <p className="text-sm text-teal-800 leading-relaxed">
-                                  {reviewItem.recommendation}
-                                </p>
+                                  {/* Recommendation */}
+                                  <div className="bg-teal-50 border border-teal-200 rounded-xl p-3">
+                                    <p className="text-xs font-medium text-teal-900 mb-1">
+                                      💡 Recommendation
+                                    </p>
+                                    <p className="text-sm text-teal-800 leading-relaxed">
+                                      {reviewItem.recommendation}
+                                    </p>
+                                  </div>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : contract.hasReview ? (
-                    <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">
-                      <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
-                        <Sparkles
-                          className="h-8 w-8 text-amber-100"
-                          strokeWidth={2.5}
-                        />
+                          )
+                        )}
                       </div>
-                      <h3 className="text-2xl mb-3 text-stone-900 tracking-tight">
-                        Ready to Generate Review
-                      </h3>
-                      <p className="text-stone-600 mb-6 leading-relaxed">
-                        Click the button below to generate your detailed risk
-                        assessment, MOM compliance check, and negotiation
-                        strategies.
-                      </p>
-                      <Button
-                        onClick={handleGenerateReview}
-                        size="lg"
-                        className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
-                        disabled={isGeneratingReview}
-                      >
-                        <Sparkles className="h-4 w-4 mr-2" />
-                        {isGeneratingReview
-                          ? 'Generating...'
-                          : 'Generate Review'}
-                      </Button>
-                    </div>
+                    ) : (
+                      <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">
+                        <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
+                          <Sparkles
+                            className="h-8 w-8 text-amber-100"
+                            strokeWidth={2.5}
+                          />
+                        </div>
+                        <h3 className="text-2xl mb-3 text-stone-900 tracking-tight">
+                          Generating Review...
+                        </h3>
+                        <p className="text-stone-600 mb-6 leading-relaxed">
+                          We're analyzing your contract for risks, MOM
+                          compliance, and negotiation strategies. This may take
+                          a moment.
+                        </p>
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+                      </div>
+                    )
                   ) : (
                     <div className="relative">
                       {/* Blurred Preview */}

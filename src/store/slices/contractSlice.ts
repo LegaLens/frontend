@@ -31,7 +31,6 @@ export type Contract = {
   fileContent?: string;
   rawSummary?: string;
   hasReview?: boolean;
-  reviewIssues?: ReviewIssue[];
   rawReview?: string;
   comparedWith?: string[];
   comparisons?: {
@@ -465,17 +464,7 @@ export const createContractSlice: StateCreator<
           if (reviewResponse.ok && reviewResponse.data) {
             console.log('[Contract Details] Fetched review');
             const rawResult = reviewResponse.data.result;
-            // Parse the review issues
-            const parsedReviewIssues = parseReviewIssues(rawResult);
-            console.log(
-              '[Contract Details] Parsed review issues:',
-              parsedReviewIssues.length
-            );
-            updatedContract.reviewIssues = parsedReviewIssues;
-            updatedContract.rawReview =
-              typeof rawResult === 'string'
-                ? rawResult
-                : JSON.stringify(rawResult);
+            updatedContract.rawReview = rawResult;
           }
         }
 
@@ -723,16 +712,10 @@ export const createContractSlice: StateCreator<
 
       console.log('[Store] Review data received:', rawResult);
 
-      // Parse the review issues
-      const parsedReviewIssues = parseReviewIssues(rawResult);
-      console.log('[Store] Parsed review issues:', parsedReviewIssues.length);
-
       const { contracts, selectedContract } = get();
       const updatedContract = {
         hasReview: true,
-        reviewIssues: parsedReviewIssues,
-        rawReview:
-          typeof rawResult === 'string' ? rawResult : JSON.stringify(rawResult),
+        rawReview: rawResult,
       };
 
       const updatedContracts = contracts.map((c) =>

@@ -4,6 +4,12 @@ export interface ParsedContract {
   [key: string]: string;
 }
 
+export interface ReviewItem {
+  section: string;
+  issue: string;
+  recommendation: string;
+}
+
 /**
  * Parses a contract string formatted with sections delimited by ';;'
  * Each section has a key in square brackets followed by a comma and value
@@ -38,6 +44,52 @@ export function parseContractString(input: string): ParsedContract {
     valuePart = valuePart.replace(/\[/g, '').replace(/\]/g, '');
 
     result[key] = valuePart;
+  }
+
+  return result;
+}
+
+/**
+ * Parses a contract review string into an array of review items
+ * Expected format: sections delimited by ';;' with each section containing
+ * [Section Name], [Issue], [Recommendation]
+ * @param input - The raw review string to parse
+ * @returns Array of ReviewItem objects
+ */
+export function parseContractReview(input: string): ReviewItem[] {
+  const result: ReviewItem[] = [];
+
+  if (!input || typeof input !== 'string') {
+    return result;
+  }
+
+  // Remove escaped quotes at the beginning and end if present
+  let cleanInput = input.trim();
+  if (cleanInput.startsWith('\\"') && cleanInput.endsWith('\\"')) {
+    cleanInput = cleanInput.slice(2, -2);
+  } else if (cleanInput.startsWith('"') && cleanInput.endsWith('"')) {
+    cleanInput = cleanInput.slice(1, -1);
+  }
+
+  // Split by the main delimiter ';;'
+  const sections = cleanInput.split(';;');
+
+  for (const section of sections) {
+    const trimmedSection = section.trim();
+    if (!trimmedSection) continue;
+
+    // Split by commas to get the three parts: [section], [issue], [recommendation]
+    const parts = trimmedSection
+      .split('], [')
+      .map((part) => part.replace(/^\[|\]$/g, '').trim());
+
+    if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
+      result.push({
+        section: parts[0],
+        issue: parts[1],
+        recommendation: parts[2],
+      });
+    }
   }
 
   return result;
