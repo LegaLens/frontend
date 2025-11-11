@@ -426,11 +426,22 @@ export const createContractSlice: StateCreator<
       if (extractResponse.ok && extractResponse.data) {
         console.log('[Contract Details] Fetched extract details');
 
-        const updatedContract: Partial<Contract> = {
+        const baseUpdatedContract: Partial<Contract> = {
           fileContent: extractResponse.data.content?.text || '',
           analyzed: extractResponse.data.metadata?.analysed || false,
           hasReview: extractResponse.data.metadata?.is_upgraded || false,
         };
+
+        // Update contract with base details first
+        let updatedContracts = contracts.map((c) =>
+          c.id === contractId ? { ...c, ...baseUpdatedContract } : c
+        );
+
+        set({
+          contracts: updatedContracts,
+          selectedContract:
+            updatedContracts.find((c) => c.id === contractId) || null,
+        });
 
         // Step 2: Fetch summary if analyzed
         if (extractResponse.data.metadata?.analysed) {
@@ -445,8 +456,22 @@ export const createContractSlice: StateCreator<
 
           if (summaryResponse.ok && summaryResponse.data) {
             console.log('[Contract Details] Fetched summary');
-            updatedContract.rawSummary = summaryResponse.data.result;
-            updatedContract.status = 'completed';
+            const summaryUpdatedContract: Partial<Contract> = {
+              ...baseUpdatedContract,
+              rawSummary: summaryResponse.data.result,
+              status: 'completed',
+            };
+
+            // Update contract with summary
+            updatedContracts = get().contracts.map((c) =>
+              c.id === contractId ? { ...c, ...summaryUpdatedContract } : c
+            );
+
+            set({
+              contracts: updatedContracts,
+              selectedContract:
+                updatedContracts.find((c) => c.id === contractId) || null,
+            });
           }
         }
 
@@ -464,24 +489,28 @@ export const createContractSlice: StateCreator<
           if (reviewResponse.ok && reviewResponse.data) {
             console.log('[Contract Details] Fetched review');
             const rawResult = reviewResponse.data.result;
-            updatedContract.rawReview = rawResult;
+            const reviewUpdatedContract: Partial<Contract> = {
+              ...baseUpdatedContract,
+              rawReview: rawResult,
+            };
+
+            // Update contract with review
+            updatedContracts = get().contracts.map((c) =>
+              c.id === contractId ? { ...c, ...reviewUpdatedContract } : c
+            );
+
+            set({
+              contracts: updatedContracts,
+              selectedContract:
+                updatedContracts.find((c) => c.id === contractId) || null,
+            });
           }
         }
 
-        // Update contract in store
-        const updatedContracts = contracts.map((c) =>
-          c.id === contractId ? { ...c, ...updatedContract } : c
-        );
-
-        set({
-          contracts: updatedContracts,
-          selectedContract:
-            updatedContracts.find((c) => c.id === contractId) || null,
-        });
-
+        // Save final state to localStorage
         localStorage.setItem(
           'legalens_contracts',
-          JSON.stringify(updatedContracts)
+          JSON.stringify(get().contracts)
         );
         console.log(
           '[Contract Details] Successfully loaded all contract details'
