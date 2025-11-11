@@ -59,10 +59,12 @@ function AppRoutes() {
       // First, try to get user from session (backend handles OAuth)
       try {
         console.log('[Auth] Checking for authenticated session...');
-        const response = await apiGet<User>('/account-service/session');
+        const response = await apiGet<{ user: User }>(
+          '/account-service/session'
+        );
 
-        if (response.ok && response.data) {
-          const userData = response.data;
+        if (response.ok && response.data?.user) {
+          const userData = response.data.user;
           console.log(
             '[Auth] Found authenticated session, user:',
             userData.email
