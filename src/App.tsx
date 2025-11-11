@@ -5,6 +5,7 @@ import {
   Route,
   useNavigate,
   Navigate,
+  useParams,
 } from 'react-router-dom';
 import { Home } from './components/Home';
 import { Dashboard } from './components/Dashboard';
@@ -71,9 +72,12 @@ function AppRoutes() {
           );
           login(userData);
           return;
+        } else if (response.status === 401) {
+          // 401 is expected when not logged in - not an error
+          console.log('[Auth] No active session (not logged in)');
         }
-      } catch {
-        console.log('[Auth] No authenticated session found');
+      } catch (err) {
+        console.log('[Auth] Session check failed:', err);
       }
 
       // Fall back to checking localStorage
@@ -189,13 +193,10 @@ function AppRoutes() {
         <Route
           path="/analysis/:id"
           element={
-            user && selectedContract ? (
-              <ContractAnalysis
-                contract={selectedContract}
-                contracts={contracts.filter(
-                  (c) =>
-                    c.status === 'completed' && c.id !== selectedContract.id
-                )}
+            user ? (
+              <ContractAnalysisWrapper
+                contracts={contracts}
+                selectedContract={selectedContract}
                 onBack={() => navigate('/dashboard')}
               />
             ) : (
@@ -208,6 +209,65 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
+  );
+}
+
+// Wrapper component to handle contract loading from URL
+function ContractAnalysisWrapper({
+  contracts,
+  selectedContract,
+  onBack,
+}: {
+  contracts: Contract[];
+  selectedContract: Contract | null;
+  onBack: () => void;
+}) {
+  const { id } = useParams<{ id: string }>();
+  const { setSelectedContract, fetchContractDetails } = useContract();
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Find contract from contracts array or use selectedContract
+  const contract = contracts.find((c) => c.id === id) || selectedContract;
+
+  useEffect(() => {
+    const loadContract = async () => {
+      if (id && !contract) {
+        // Contract not in state, try to fetch it
+        setIsLoading(true);
+        try {
+          await fetchContractDetails(id);
+        } finally {
+          setIsLoading(false);
+        }
+      } else if (contract && contract.id !== selectedContract?.id) {
+        // Update selected contract if it's different
+        setSelectedContract(contract);
+      }
+    };
+
+    loadContract();
+  }, [id, contract, selectedContract, setSelectedContract, fetchContractDetails]);
+
+  // Show loading state
+  if (isLoading || !contract) {
+    return (
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
+          <p className="text-stone-600">Loading contract...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ContractAnalysis
+      contract={contract}
+      contracts={contracts.filter(
+        (c) => c.status === 'completed' && c.id !== contract.id
+      )}
+      onBack={onBack}
+    />
   );
 }
 

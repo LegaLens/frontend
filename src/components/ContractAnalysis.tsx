@@ -360,7 +360,7 @@ export function ContractAnalysis({
                       variant="secondary"
                       className="ml-1 bg-teal-50 text-teal-700 border-0 text-[10px] px-1 py-0 shrink-0"
                     >
-                      Paid
+                      Upgraded
                     </Badge>
                   )}
                 </TabsTrigger>
@@ -382,7 +382,7 @@ export function ContractAnalysis({
                       variant="secondary"
                       className="ml-1 bg-teal-50 text-teal-700 border-0 text-[10px] px-1 py-0 shrink-0"
                     >
-                      Paid
+                      Upgraded
                     </Badge>
                   )}
                 </TabsTrigger>
@@ -660,7 +660,7 @@ export function ContractAnalysis({
                             <p className="text-xs text-stone-600 leading-relaxed">
                               Compare this contract with other{' '}
                               <span className="font-medium text-teal-700">
-                                paid contracts
+                                upgraded contracts
                               </span>
                               . Only upgraded contracts can be compared with
                               each other.

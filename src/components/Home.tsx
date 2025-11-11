@@ -69,9 +69,6 @@ export function Home({ onGetStarted, onLogin }: HomeProps) {
                 Watch Demo
               </Button>
             </div>
-            <p className="text-sm text-slate-500 mt-4">
-              3 free analyses included. No credit card required.
-            </p>
           </div>
         </div>
       </section>

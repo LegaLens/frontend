@@ -344,7 +344,7 @@ export function Dashboard({
                                 : 'bg-teal-50 text-teal-700 border border-teal-200'
                             }`}
                           >
-                            {contract.hasReview ? 'Paid' : 'Free'}
+                            {contract.hasReview ? 'Upgraded' : 'Free'}
                           </span>
                           <div className="flex gap-1">
                             <span
