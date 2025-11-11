@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect } from 'react';
 import {
   FileText,
   Upload,
@@ -10,12 +10,11 @@ import {
   User as UserIcon,
   RefreshCw,
   AlertCircle,
-} from "lucide-react";
-import { Button } from "./ui/button";
-import type { User } from "../store/slices/authSlice";
-import type { Contract } from "../store/slices/contractSlice";
-import { ScaleIcon } from "./ScaleIcon";
-import { useAuth, useDashboard } from "../store";
+} from 'lucide-react';
+import { Button } from './ui/button';
+import type { Contract } from '../store/slices/contractSlice';
+import { ScaleIcon } from './ScaleIcon';
+import { useAuth, useDashboard } from '../store';
 import {
   Dialog,
   DialogContent,
@@ -23,9 +22,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "./ui/dialog";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
+} from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 
 type DashboardProps = {
   contracts: Contract[];
@@ -61,12 +60,12 @@ export function Dashboard({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setEditName(user?.name || "");
-    setEditEmail(user?.email || "");
+    setEditName(user?.name || '');
+    setEditEmail(user?.email || '');
   }, [user, setEditName, setEditEmail]);
 
   const completedContracts = contracts.filter(
-    (c) => c.status === "completed" && c.analyzed
+    (c) => c.status === 'completed' && c.analyzed
   );
 
   return (
@@ -91,8 +90,8 @@ export function Dashboard({
                 <button
                   className="text-right hover:bg-stone-100 rounded-lg px-3 py-2 transition-colors cursor-pointer"
                   onClick={() => {
-                    setEditName(user?.name || "");
-                    setEditEmail(user?.email || "");
+                    setEditName(user?.name || '');
+                    setEditEmail(user?.email || '');
                   }}
                 >
                   <div className="flex items-center gap-2">
@@ -170,8 +169,8 @@ export function Dashboard({
           <div
             className={`border-2 border-dashed rounded-2xl p-12 text-center transition-all duration-300 ${
               dragActive
-                ? "border-teal-500 bg-teal-50/50 shadow-lg"
-                : "border-stone-300 bg-white shadow-sm"
+                ? 'border-teal-500 bg-teal-50/50 shadow-lg'
+                : 'border-stone-300 bg-white shadow-sm'
             }`}
             onDragEnter={handleDrag}
             onDragLeave={handleDrag}
@@ -246,10 +245,10 @@ export function Dashboard({
                   Upgrade for Full Access
                 </h3>
                 <p className="text-xs text-stone-600 leading-relaxed">
-                  Pay a{" "}
+                  Pay a{' '}
                   <span className="font-medium text-teal-700">
                     one-time fee of $0.99
-                  </span>{" "}
+                  </span>{' '}
                   per contract to unlock both detailed Review and Comparison
                   features. Only upgraded (paid) contracts can be compared with
                   each other.
@@ -281,11 +280,11 @@ export function Dashboard({
                   <div className="flex items-start justify-between mb-4">
                     <div
                       className={`h-11 w-11 rounded-xl flex items-center justify-center shadow-md ${
-                        contract.status === "uploaded"
-                          ? "bg-gradient-to-br from-stone-400 to-stone-500 shadow-stone-200/50"
-                          : contract.status === "failed"
-                          ? "bg-gradient-to-br from-red-500 to-red-600 shadow-red-200/50"
-                          : "bg-gradient-to-br from-teal-500 to-teal-700 shadow-teal-200/50"
+                        contract.status === 'uploaded'
+                          ? 'bg-gradient-to-br from-stone-400 to-stone-500 shadow-stone-200/50'
+                          : contract.status === 'failed'
+                            ? 'bg-gradient-to-br from-red-500 to-red-600 shadow-red-200/50'
+                            : 'bg-gradient-to-br from-teal-500 to-teal-700 shadow-teal-200/50'
                       }`}
                     >
                       <FileText
@@ -296,16 +295,16 @@ export function Dashboard({
                     <div className="flex flex-col gap-1.5 items-end">
                       <div
                         className={`px-3 py-1.5 rounded-full text-xs font-medium ${
-                          contract.status === "completed"
-                            ? "bg-teal-50 text-teal-700 border border-teal-200"
-                            : contract.status === "processing"
-                            ? "bg-amber-50 text-amber-700 border border-amber-200"
-                            : contract.status === "uploaded"
-                            ? "bg-stone-50 text-stone-700 border border-stone-200"
-                            : "bg-red-50 text-red-700 border border-red-200"
+                          contract.status === 'completed'
+                            ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                            : contract.status === 'processing'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : contract.status === 'uploaded'
+                                ? 'bg-stone-50 text-stone-700 border border-stone-200'
+                                : 'bg-red-50 text-red-700 border border-red-200'
                         }`}
                       >
-                        {contract.status === "completed" && (
+                        {contract.status === 'completed' && (
                           <div className="flex items-center gap-1">
                             <CheckCircle2
                               className="h-3 w-3"
@@ -314,54 +313,57 @@ export function Dashboard({
                             <span>Ready</span>
                           </div>
                         )}
-                        {contract.status === "processing" && (
+                        {contract.status === 'processing' && (
                           <div className="flex items-center gap-1">
                             <Clock3 className="h-3 w-3" strokeWidth={2.5} />
                             <span>Analyzing</span>
                           </div>
                         )}
-                        {contract.status === "uploaded" && (
+                        {contract.status === 'uploaded' && (
                           <div className="flex items-center gap-1">
                             <Upload className="h-3 w-3" strokeWidth={2.5} />
                             <span>Uploaded</span>
                           </div>
                         )}
-                        {contract.status === "failed" && (
+                        {contract.status === 'failed' && (
                           <div className="flex items-center gap-1">
-                            <AlertCircle className="h-3 w-3" strokeWidth={2.5} />
+                            <AlertCircle
+                              className="h-3 w-3"
+                              strokeWidth={2.5}
+                            />
                             <span>Failed</span>
                           </div>
                         )}
                       </div>
-                      {contract.status === "completed" && (
+                      {contract.status === 'completed' && (
                         <div className="flex flex-col gap-1 items-end">
                           <span
                             className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
                               contract.hasReview
-                                ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                : "bg-teal-50 text-teal-700 border border-teal-200"
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-teal-50 text-teal-700 border border-teal-200'
                             }`}
                           >
-                            {contract.hasReview ? "Paid" : "Free"}
+                            {contract.hasReview ? 'Paid' : 'Free'}
                           </span>
                           <div className="flex gap-1">
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
-                                contract.summary
-                                  ? "bg-teal-50 text-teal-700 border border-teal-200"
-                                  : "bg-stone-100 text-stone-500 border border-stone-200"
+                                contract.rawSummary
+                                  ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                                  : 'bg-stone-100 text-stone-500 border border-stone-200'
                               }`}
                             >
-                              Summary {contract.summary ? "✓" : ""}
+                              Summary {contract.rawSummary ? '✓' : ''}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
                                 contract.hasReview
-                                  ? "bg-teal-50 text-teal-700 border border-teal-200"
-                                  : "bg-stone-100 text-stone-500 border border-stone-200"
+                                  ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                                  : 'bg-stone-100 text-stone-500 border border-stone-200'
                               }`}
                             >
-                              Review {contract.hasReview ? "✓" : ""}
+                              Review {contract.hasReview ? '✓' : ''}
                             </span>
                           </div>
                         </div>
@@ -373,44 +375,45 @@ export function Dashboard({
                     {contract.name}
                   </h3>
                   <p className="text-xs text-stone-500 mb-4">
-                    Uploaded{" "}
+                    Uploaded{' '}
                     {new Date(contract.uploadDate).toLocaleDateString()}
                   </p>
 
                   <Button
                     className={`w-full ${
-                      contract.status === "uploaded"
-                        ? "bg-amber-600 hover:bg-amber-700"
-                        : contract.status === "failed"
-                        ? "bg-red-600 hover:bg-red-700"
-                        : "bg-teal-600 hover:bg-teal-700"
+                      contract.status === 'uploaded'
+                        ? 'bg-amber-600 hover:bg-amber-700'
+                        : contract.status === 'failed'
+                          ? 'bg-red-600 hover:bg-red-700'
+                          : 'bg-teal-600 hover:bg-teal-700'
                     }`}
-                    disabled={
-                      contract.status === "processing"
-                    }
+                    disabled={contract.status === 'processing'}
                     onClick={() => {
-                      if (contract.status === "uploaded" || contract.status === "failed") {
+                      if (
+                        contract.status === 'uploaded' ||
+                        contract.status === 'failed'
+                      ) {
                         onAnalyzeContract(contract.id);
                         // Note: toast is now handled in the store if needed
-                      } else if (contract.status === "completed") {
+                      } else if (contract.status === 'completed') {
                         onViewAnalysis(contract);
                       }
                     }}
                   >
-                    {contract.status === "uploaded" && (
+                    {contract.status === 'uploaded' && (
                       <>
                         <Sparkles className="h-4 w-4 mr-2" />
                         Analyze Contract
                       </>
                     )}
-                    {contract.status === "processing" && "Analyzing..."}
-                    {contract.status === "completed" && (
+                    {contract.status === 'processing' && 'Analyzing...'}
+                    {contract.status === 'completed' && (
                       <>
                         <Sparkles className="h-4 w-4 mr-2" />
                         View Analysis
                       </>
                     )}
-                    {contract.status === "failed" && (
+                    {contract.status === 'failed' && (
                       <>
                         <RefreshCw className="h-4 w-4 mr-2" />
                         Retry Analysis

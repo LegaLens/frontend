@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   FileText,
@@ -8,22 +8,32 @@ import {
   Lock,
   Sparkles,
   ArrowLeftRight,
-} from "lucide-react";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
-import { ScrollArea } from "./ui/scroll-area";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+} from 'lucide-react';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
+import { ScrollArea } from './ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "./ui/select";
-import { toast } from "sonner";
-import type { Contract } from "../store/slices/contractSlice";
-import { ScaleIcon } from "./ScaleIcon";
-import { useAuth, useContract } from "../store";
+} from './ui/select';
+import { toast } from 'sonner';
+import { type Contract } from '../store/slices/contractSlice';
+import { ScaleIcon } from './ScaleIcon';
+import { useAuth, useContract } from '../store';
+import { loadStripe } from '@stripe/stripe-js';
+import {
+  parseContractString,
+  parseContractReview,
+} from '../utils/contractParser';
+
+// Load Stripe publishable key from environment
+const stripePromise = loadStripe(
+  import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string
+);
 
 type ContractAnalysisProps = {
   contract: Contract;
@@ -52,6 +62,7 @@ export function ContractAnalysis({
   const [isGeneratingReview, setIsGeneratingReview] = useState(false);
   const [isGeneratingComparison, setIsGeneratingComparison] = useState(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   // Get the latest contract from the store to reflect updates
   const contract =
@@ -61,8 +72,11 @@ export function ContractAnalysis({
   useEffect(() => {
     const loadDetails = async () => {
       // Only fetch if we don't have the full details yet
-      if (!contract.fileContent || (contract.analyzed && !contract.summary)) {
-        console.log("[ContractAnalysis] Fetching contract details...");
+      if (
+        !contract.fileContent ||
+        (contract.analyzed && !contract.rawSummary)
+      ) {
+        console.log('[ContractAnalysis] Fetching contract details...');
         setIsLoadingDetails(true);
         try {
           await fetchContractDetails(contract.id);
@@ -73,25 +87,129 @@ export function ContractAnalysis({
     };
 
     loadDetails();
-  }, [contract.id]); // Only re-run if contract ID changes
+  }, [
+    contract.id,
+    contract.analyzed,
+    contract.fileContent,
+    contract.rawSummary,
+    fetchContractDetails,
+  ]); // Only re-run if contract ID changes
 
-  const handleUnlockReview = () => {
-    toast.success("Payment successful! Review and Comparison unlocked.");
-    storeHandleUnlockReview(contract.id);
+  // Auto-fetch review data if hasReview is true but rawReview doesn't exist
+  useEffect(() => {
+    const fetchReviewIfNeeded = async () => {
+      if (contract.hasReview && !contract.rawReview) {
+        console.log('[ContractAnalysis] Auto-fetching review data...');
+        try {
+          await storeHandleGenerateReview(contract.id);
+        } catch (error) {
+          console.error('[ContractAnalysis] Auto-fetch review failed:', error);
+        }
+      }
+    };
+
+    fetchReviewIfNeeded();
+  }, [
+    contract.id,
+    contract.hasReview,
+    contract.rawReview,
+    storeHandleGenerateReview,
+  ]);
+
+  // Post-payment verification
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkoutSuccess = params.get('checkout') === 'success';
+    const contractId = params.get('contract_id');
+
+    if (!checkoutSuccess || contractId !== contract.id) return;
+
+    const verifyUpgrade = async () => {
+      try {
+        const local = localStorage.getItem('legalens_user');
+        const res = await fetch(
+          `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${
+            contract.id
+          }`,
+          { headers: { 'X-User-Token': local ?? '' } }
+        );
+        const data = await res.json();
+
+        if (data.metadata?.is_upgraded) {
+          storeHandleUnlockReview(contract.id);
+          toast.success('Payment successful — content unlocked.');
+          clearInterval(intervalId);
+        }
+      } catch (err) {
+        console.error('Error verifying upgrade:', err);
+      }
+    };
+
+    verifyUpgrade();
+    const intervalId = setInterval(verifyUpgrade, 2000);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [contract.id, storeHandleUnlockReview]);
+
+  const handleUnlockReview = async () => {
+    if (isCheckingOut) return;
+    setIsCheckingOut(true);
+    try {
+      const local = localStorage.getItem('legalens_user');
+      const res = await fetch(
+        `${
+          import.meta.env.VITE_BACKEND_BASE_URL
+        }/upgrade-contract/call-payment-intent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-Token': local ?? '',
+          },
+          body: JSON.stringify({
+            priceType: 'unlock_review',
+            contract_id: contract.id,
+            successUrl: `${window.location.origin}${window.location.pathname}?checkout=success&contract_id=${contract.id}`,
+            cancelUrl: window.location.href,
+          }),
+        }
+      );
+
+      const data = await res.json();
+      if (!res.ok || !data.sessionId) {
+        throw new Error(data?.message || 'Failed to create checkout session');
+      }
+
+      // Redirect to Stripe Checkout
+      window.location.assign(data.sessionId);
+    } catch (err) {
+      console.error(err);
+      toast.error('Unable to start checkout. Please try again.');
+    } finally {
+      setIsCheckingOut(false);
+    }
   };
 
   const handleGenerateReview = async () => {
     if (isGeneratingReview) return; // Prevent multiple clicks
 
-    console.log("[ContractAnalysis] Starting review generation for contract:", contract.id);
+    console.log(
+      '[ContractAnalysis] Starting review generation for contract:',
+      contract.id
+    );
     setIsGeneratingReview(true);
-    toast.success("Generating review...");
+    toast.success('Generating review...');
 
     try {
       await storeHandleGenerateReview(contract.id);
-      console.log("[ContractAnalysis] Review generation completed for contract:", contract.id);
+      console.log(
+        '[ContractAnalysis] Review generation completed for contract:',
+        contract.id
+      );
     } catch (error) {
-      console.error("[ContractAnalysis] Review generation failed:", error);
+      console.error('[ContractAnalysis] Review generation failed:', error);
     } finally {
       setIsGeneratingReview(false);
     }
@@ -101,22 +219,22 @@ export function ContractAnalysis({
     if (isGeneratingComparison) return; // Prevent multiple clicks
 
     if (!comparisonContract) {
-      toast.error("Please select a contract to compare with");
+      toast.error('Please select a contract to compare with');
       return;
     }
 
-    console.log("[ContractAnalysis] Starting comparison generation:", {
+    console.log('[ContractAnalysis] Starting comparison generation:', {
       contract1: contract.id,
-      contract2: comparisonContract
+      contract2: comparisonContract,
     });
     setIsGeneratingComparison(true);
-    toast.success("Generating comparison...");
+    toast.success('Generating comparison...');
 
     try {
       await storeHandleUnlockComparison(contract.id, comparisonContract);
-      console.log("[ContractAnalysis] Comparison generation completed");
+      console.log('[ContractAnalysis] Comparison generation completed');
     } catch (error) {
-      console.error("[ContractAnalysis] Comparison generation failed:", error);
+      console.error('[ContractAnalysis] Comparison generation failed:', error);
     } finally {
       setIsGeneratingComparison(false);
     }
@@ -125,8 +243,6 @@ export function ContractAnalysis({
   const selectedComparisonContract = contracts.find(
     (c) => c.id === comparisonContract
   );
-  const isComparisonUnlocked =
-    comparisonContract && contract.comparedWith?.includes(comparisonContract);
   const comparisonData =
     comparisonContract && contract.comparisons?.[comparisonContract];
 
@@ -155,7 +271,7 @@ export function ContractAnalysis({
                     {contract.name}
                   </h1>
                   <p className="text-xs text-stone-500">
-                    Uploaded{" "}
+                    Uploaded{' '}
                     {new Date(contract.uploadDate).toLocaleDateString()}
                   </p>
                 </div>
@@ -192,7 +308,7 @@ export function ContractAnalysis({
                   <p
                     key={i}
                     className="text-[15px] text-stone-800 leading-7 mb-4 indent-8"
-                    style={{ textAlign: "justify" }}
+                    style={{ textAlign: 'justify' }}
                   >
                     {para.trim()}
                   </p>
@@ -280,127 +396,31 @@ export function ContractAnalysis({
             >
               <ScrollArea className="h-full">
                 <div className="p-6 space-y-6">
-                  {isLoadingDetails ? (
-                    <div className="text-center py-12">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
-                      <p className="text-stone-600">Loading contract details...</p>
-                    </div>
-                  ) : contract.summary ? (
+                  {contract.rawSummary ? (
                     <>
-                      {/* Parsed Clauses - Key Information */}
-                      {contract.parsedClauses &&
-                      contract.parsedClauses.length > 0 ? (
-                        <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                          <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
-                            <Sparkles className="h-5 w-5 text-teal-600" />
-                            Key Contract Clauses
-                          </h3>
-                          <div className="space-y-4">
-                            {contract.parsedClauses.map((clause, index) => (
-                              <div
-                                key={index}
-                                className="border-b border-stone-100 pb-4 last:border-0 last:pb-0"
-                              >
-                                <p className="text-sm font-medium text-teal-700 mb-1">
-                                  {clause.section}
-                                </p>
-                                <p className="text-sm text-stone-700 leading-relaxed">
-                                  {clause.summary}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
+                      <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+                        <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
+                          <Sparkles className="h-5 w-5 text-teal-600" />
+                          Key Contract Clauses
+                        </h3>
+                        <div className="space-y-4">
+                          {Object.entries(
+                            parseContractString(contract.rawSummary)
+                          ).map(([key, value], index) => (
+                            <div
+                              key={index}
+                              className="border-b border-stone-100 pb-4 last:border-0 last:pb-0"
+                            >
+                              <p className="text-sm font-medium text-teal-700 mb-1">
+                                {key}
+                              </p>
+                              <p className="text-sm text-stone-700 leading-relaxed">
+                                {value}
+                              </p>
+                            </div>
+                          ))}
                         </div>
-                      ) : (
-                        /* Fallback to original Key Information if parsing fails */
-                        <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
-                          <h3 className="text-lg mb-4 text-stone-900 flex items-center gap-2">
-                            <Sparkles className="h-5 w-5 text-teal-600" />
-                            Key Information
-                          </h3>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Job Title
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.jobTitle}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Employer
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.employer}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Salary
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.salary}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Working Hours
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.workingHours}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Leave Days
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.leaveDays}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-stone-500 mb-1">
-                                Notice Period
-                              </p>
-                              <p className="text-sm text-stone-900">
-                                {contract.summary.noticePeriod}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* CTA for Review */}
-                      {!contract.hasReview && (
-                        <div className="bg-gradient-to-br from-teal-50 to-amber-50/50 rounded-2xl border border-teal-200 p-6">
-                          <div className="flex items-start gap-4">
-                            <div className="h-12 w-12 bg-gradient-to-br from-teal-600 to-teal-700 rounded-xl flex items-center justify-center shrink-0 shadow-lg shadow-teal-200">
-                              <ShieldAlert
-                                className="h-6 w-6 text-amber-100"
-                                strokeWidth={2.5}
-                              />
-                            </div>
-                            <div className="flex-1">
-                              <h3 className="text-lg mb-2 text-stone-900">
-                                Get Full Analysis & Comparison
-                              </h3>
-                              <p className="text-sm text-stone-600 mb-4 leading-relaxed">
-                                Unlock detailed risk assessment, MOM compliance
-                                check, negotiation strategies, and the ability
-                                to compare with other contracts.
-                              </p>
-                              <Button
-                                onClick={handleUnlockReview}
-                                className="bg-teal-600 hover:bg-teal-700 cursor-pointer"
-                              >
-                                <Lock className="h-4 w-4 mr-2" />
-                                Unlock Full Access for $0.99
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                      </div>
                     </>
                   ) : (
                     <div className="text-center py-12">
@@ -415,82 +435,69 @@ export function ContractAnalysis({
             <TabsContent value="review" className="flex-1 overflow-hidden mt-0">
               <ScrollArea className="h-full">
                 <div className="p-6">
-                  {isLoadingDetails ? (
-                    <div className="text-center py-12">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
-                      <p className="text-stone-600">Loading review data...</p>
-                    </div>
-                  ) : contract.hasReview &&
-                  contract.reviewIssues &&
-                  contract.reviewIssues.length > 0 ? (
-                    <div className="space-y-4">
-                      {contract.reviewIssues.map((reviewItem, index) => (
-                        <div
-                          key={index}
-                          className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm"
-                        >
-                          <div className="flex items-start gap-3 mb-4">
-                            <AlertCircle
-                              className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
-                              strokeWidth={2.5}
-                            />
-                            <div className="flex-1">
-                              <h4 className="text-base font-medium text-stone-900 mb-2">
-                                {reviewItem.section}
-                              </h4>
+                  {contract.hasReview ? (
+                    contract.rawReview ? (
+                      <div className="space-y-4">
+                        {parseContractReview(contract.rawReview).map(
+                          (reviewItem, index) => (
+                            <div
+                              key={index}
+                              className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm"
+                            >
+                              <div className="flex items-start gap-3 mb-4">
+                                <AlertCircle
+                                  className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
+                                  strokeWidth={2.5}
+                                />
+                                <div className="flex-1">
+                                  <h4 className="text-base font-medium text-stone-900 mb-2">
+                                    {reviewItem.section}
+                                  </h4>
 
-                              {/* Issue */}
-                              <div className="mb-3">
-                                <p className="text-xs font-medium text-red-700 mb-1">
-                                  ⚠️ Issue
-                                </p>
-                                <p className="text-sm text-stone-700 leading-relaxed">
-                                  {reviewItem.issue}
-                                </p>
-                              </div>
+                                  {/* Issue */}
+                                  <div className="mb-3">
+                                    <p className="text-xs font-medium text-red-700 mb-1">
+                                      ⚠️ Issue
+                                    </p>
+                                    <p className="text-sm text-stone-700 leading-relaxed">
+                                      {reviewItem.issue}
+                                    </p>
+                                  </div>
 
-                              {/* Recommendation */}
-                              <div className="bg-teal-50 border border-teal-200 rounded-xl p-3">
-                                <p className="text-xs font-medium text-teal-900 mb-1">
-                                  💡 Recommendation
-                                </p>
-                                <p className="text-sm text-teal-800 leading-relaxed">
-                                  {reviewItem.recommendation}
-                                </p>
+                                  {/* Recommendation */}
+                                  <div className="bg-teal-50 border border-teal-200 rounded-xl p-3">
+                                    <p className="text-xs font-medium text-teal-900 mb-1">
+                                      💡 Recommendation
+                                    </p>
+                                    <p className="text-sm text-teal-800 leading-relaxed">
+                                      {reviewItem.recommendation}
+                                    </p>
+                                  </div>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : contract.hasReview ? (
-                    <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">
-                      <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
-                        <Sparkles
-                          className="h-8 w-8 text-amber-100"
-                          strokeWidth={2.5}
-                        />
+                          )
+                        )}
                       </div>
-                      <h3 className="text-2xl mb-3 text-stone-900 tracking-tight">
-                        Ready to Generate Review
-                      </h3>
-                      <p className="text-stone-600 mb-6 leading-relaxed">
-                        Click the button below to generate your detailed risk
-                        assessment, MOM compliance check, and negotiation
-                        strategies.
-                      </p>
-                      <Button
-                        onClick={handleGenerateReview}
-                        size="lg"
-                        className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
-                        disabled={isGeneratingReview}
-                      >
-                        <Sparkles className="h-4 w-4 mr-2" />
-                        {isGeneratingReview
-                          ? "Generating..."
-                          : "Generate Review"}
-                      </Button>
-                    </div>
+                    ) : (
+                      <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center">
+                        <div className="h-16 w-16 bg-gradient-to-br from-teal-600 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-teal-200">
+                          <Sparkles
+                            className="h-8 w-8 text-amber-100"
+                            strokeWidth={2.5}
+                          />
+                        </div>
+                        <h3 className="text-2xl mb-3 text-stone-900 tracking-tight">
+                          Generating Review...
+                        </h3>
+                        <p className="text-stone-600 mb-6 leading-relaxed">
+                          We're analyzing your contract for risks, MOM
+                          compliance, and negotiation strategies. This may take
+                          a moment.
+                        </p>
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+                      </div>
+                    )
                   ) : (
                     <div className="relative">
                       {/* Blurred Preview */}
@@ -542,9 +549,12 @@ export function ContractAnalysis({
                             onClick={handleUnlockReview}
                             size="lg"
                             className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
+                            disabled={isCheckingOut}
                           >
                             <Lock className="h-4 w-4 mr-2" />
-                            Unlock for $0.99
+                            {isCheckingOut
+                              ? 'Processing...'
+                              : 'Unlock for $0.99'}
                           </Button>
                           <p className="text-xs text-stone-500 mt-4">
                             One-time payment • Unlocks Review + Comparison
@@ -612,9 +622,12 @@ export function ContractAnalysis({
                             onClick={handleUnlockReview}
                             size="lg"
                             className="bg-teal-600 hover:bg-teal-700 shadow-lg cursor-pointer"
+                            disabled={isCheckingOut}
                           >
                             <Lock className="h-4 w-4 mr-2" />
-                            Unlock for $0.99
+                            {isCheckingOut
+                              ? 'Processing...'
+                              : 'Unlock for $0.99'}
                           </Button>
                           <p className="text-xs text-stone-500 mt-4">
                             One-time payment • Unlocks Review + Comparison
@@ -645,7 +658,7 @@ export function ContractAnalysis({
                           </div>
                           <div>
                             <p className="text-xs text-stone-600 leading-relaxed">
-                              Compare this contract with other{" "}
+                              Compare this contract with other{' '}
                               <span className="font-medium text-teal-700">
                                 paid contracts
                               </span>
@@ -832,8 +845,8 @@ export function ContractAnalysis({
                               >
                                 <Sparkles className="h-4 w-4 mr-2" />
                                 {isGeneratingComparison
-                                  ? "Generating..."
-                                  : "Generate Comparison"}
+                                  ? 'Generating...'
+                                  : 'Generate Comparison'}
                               </Button>
                             </div>
                           )}

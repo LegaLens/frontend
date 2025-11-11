@@ -2,8 +2,8 @@
  * Token storage utilities for managing Cognito JWT tokens
  */
 
-const TOKEN_KEY = "legalens_token";
-const USER_KEY = "legalens_user";
+const TOKEN_KEY = 'legalens_token';
+const USER_KEY = 'legalens_user';
 
 export interface StoredUser {
   id: string;
@@ -73,4 +73,3 @@ export function clearAuth(): void {
 export function isAuthenticated(): boolean {
   return getToken() !== null && getUser() !== null;
 }
-

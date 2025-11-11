@@ -9,12 +9,11 @@
 //   return null; // nothing rendered
 // }
 
-import { useEffect } from "react";
-
+import { useEffect } from 'react';
 
 export function Login() {
   useEffect(() => {
-    console.log("[Login] Component mounted");
+    console.log('[Login] Component mounted');
     // Redirect to Cognito login
     window.location.replace(
       `${import.meta.env.VITE_BACKEND_BASE_URL}/account-service/userLogin`

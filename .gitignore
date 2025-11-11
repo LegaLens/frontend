@@ -9,3 +9,6 @@ node_modules/
 # Build outputs
 /dist/
 /build/
+
+# MCP configuration
+.roo/mcp.json
