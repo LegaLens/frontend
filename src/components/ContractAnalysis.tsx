@@ -68,9 +68,11 @@ export function ContractAnalysis({
   const contract =
     storeContracts.find((c) => c.id === initialContract.id) || initialContract;
 
-  // Fetch contract details when component mounts
+  // Combined: Fetch contract details and review data on mount or when contract changes
   useEffect(() => {
-    const loadDetails = async () => {
+    let isMounted = true;
+
+    const loadData = async () => {
       // Only fetch if we don't have the full details yet
       if (
         !contract.fileContent ||
@@ -81,24 +83,14 @@ export function ContractAnalysis({
         try {
           await fetchContractDetails(contract.id);
         } finally {
-          setIsLoadingDetails(false);
+          if (isMounted) {
+            setIsLoadingDetails(false);
+          }
         }
       }
-    };
 
-    loadDetails();
-  }, [
-    contract.id,
-    contract.analyzed,
-    contract.fileContent,
-    contract.rawSummary,
-    fetchContractDetails,
-  ]); // Only re-run if contract ID changes
-
-  // Auto-fetch review data if hasReview is true but rawReview doesn't exist
-  useEffect(() => {
-    const fetchReviewIfNeeded = async () => {
-      if (contract.hasReview && !contract.rawReview) {
+      // Auto-fetch review data if hasReview is true but rawReview doesn't exist
+      if (contract.hasReview && !contract.rawReview && isMounted) {
         console.log('[ContractAnalysis] Auto-fetching review data...');
         try {
           await storeHandleGenerateReview(contract.id);
@@ -108,21 +100,22 @@ export function ContractAnalysis({
       }
     };
 
-    fetchReviewIfNeeded();
-  }, [
-    contract.id,
-    contract.hasReview,
-    contract.rawReview,
-    storeHandleGenerateReview,
-  ]);
+    loadData();
 
-  // Post-payment verification
+    return () => {
+      isMounted = false;
+    };
+  }, [contract.id]); // Only re-run when contract ID changes
+
+  // Post-payment verification with polling
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const checkoutSuccess = params.get('checkout') === 'success';
     const contractId = params.get('contract_id');
 
     if (!checkoutSuccess || contractId !== contract.id) return;
+
+    let intervalId: NodeJS.Timeout;
 
     const verifyUpgrade = async () => {
       try {
@@ -145,8 +138,9 @@ export function ContractAnalysis({
       }
     };
 
+    // Run immediately, then poll every 2 seconds
     verifyUpgrade();
-    const intervalId = setInterval(verifyUpgrade, 2000);
+    intervalId = setInterval(verifyUpgrade, 2000);
 
     return () => {
       clearInterval(intervalId);
