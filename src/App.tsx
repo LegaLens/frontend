@@ -54,7 +54,7 @@ function AppRoutes() {
 
   const navigate = useNavigate();
 
-  // Check for authenticated session on mount
+  // Check for authenticated session on mount ONCE
   useEffect(() => {
     const init = async () => {
       // First, try to get user from session (backend handles OAuth)
@@ -84,7 +84,8 @@ function AppRoutes() {
       await initializeAuth(navigate);
     };
     init();
-  }, [initializeAuth, navigate, login]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run once on mount
 
   // Load contracts from backend when user is authenticated
   useEffect(() => {
