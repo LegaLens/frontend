@@ -1054,11 +1054,10 @@ export const createContractSlice: StateCreator<
 
     const loadingState = contractLoadingStates[contractId] || {};
 
-    // Only fetch if we don't have the full details yet and haven't fetched before
+    // Check if we need to fetch contract details (file content + summary)
     const needsDetails =
       !contract.fileContent || (contract.analyzed && !contract.rawSummary);
 
-    // Only reset fetch flags and refetch if we actually need the data
     if (needsDetails && !loadingState.hasFetchedDetails) {
       console.log('[Contract Analysis] Fetching contract details...');
 
@@ -1073,14 +1072,42 @@ export const createContractSlice: StateCreator<
         },
       });
 
-      // fetchContractDetails will set isLoadingDetails: false after extract is loaded
-      // It will also fetch both summary AND review if applicable
+      // fetchContractDetails will fetch: extract, summary, AND review (if is_upgraded)
       await get().fetchContractDetails(contractId);
+      
+      // After fetchContractDetails completes, check if review was fetched
+      const updatedContract = get().contracts.find((c) => c.id === contractId);
+      if (updatedContract?.hasReview && updatedContract?.rawReview) {
+        console.log('[Contract Analysis] Review data loaded via fetchContractDetails');
+        return; // Review already loaded, no need to fetch again
+      }
     }
 
-    // REMOVED: Auto-fetch review logic
-    // fetchContractDetails already handles fetching review if is_upgraded === true
-    // This prevents duplicate API calls and race conditions
+    // If we didn't call fetchContractDetails (because we already have details),
+    // but we DO need review data, fetch it separately
+    const currentContract = get().contracts.find((c) => c.id === contractId);
+    const needsReview = currentContract?.hasReview && !currentContract?.rawReview;
+    const currentLoadingState = get().contractLoadingStates[contractId] || {};
+    
+    if (needsReview && !currentLoadingState.hasFetchedReview && !currentLoadingState.isGeneratingReview) {
+      console.log('[Contract Analysis] Fetching review data separately...');
+
+      set({
+        contractLoadingStates: {
+          ...get().contractLoadingStates,
+          [contractId]: {
+            ...get().contractLoadingStates[contractId],
+            hasFetchedReview: true,
+          },
+        },
+      });
+
+      try {
+        await get().handleGenerateReview(contractId);
+      } catch (error) {
+        console.error('[Contract Analysis] Failed to fetch review:', error);
+      }
+    }
   },
 
   // Handle checkout for review upgrade
