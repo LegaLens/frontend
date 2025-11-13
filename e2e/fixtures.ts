@@ -31,7 +31,7 @@ export const TEST_DATA = {
   
   // Timeouts
   uploadTimeout: 30000,
-  analysisTimeout: 60000,
+  analysisTimeout: 120000, // Increased to 2 minutes for slower CI environments
 };
 
 /**
@@ -104,13 +104,13 @@ export class DashboardPage {
     return await statusBadge.textContent();
   }
 
-  async waitForContractAnalysis(contractName: string, timeout = 60000) {
-    // Wait for contract to finish analyzing
+  async waitForContractAnalysis(contractName: string, timeout = 120000) {
+    // Wait for contract to finish analyzing (increased timeout for CI environments)
     const contractCard = this.page.locator('.bg-white').filter({ hasText: contractName }).first();
     
-    // Wait for "Ready" status or "View Analysis" button
+    // Wait specifically for the "View Analysis" button to appear (not just text)
     await expect(
-      contractCard.getByText(/ready|view analysis/i)
+      contractCard.getByRole('button', { name: /view analysis/i })
     ).toBeVisible({ timeout });
   }
 

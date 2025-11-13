@@ -41,11 +41,30 @@ e2e-tests:
       - node_modules/
   variables:
     PLAYWRIGHT_BASE_URL: $FRONTEND_URL
+    # Cognito test credentials - MUST be set in GitLab CI/CD Variables
+    # These should match your .env.test file locally
+    TEST_COGNITO_EMAIL: $TEST_COGNITO_EMAIL
+    TEST_COGNITO_PASSWORD: $TEST_COGNITO_PASSWORD
   before_script:
     - npm ci
     - npx playwright install --with-deps chromium
   script:
     - echo "Running E2E tests with Playwright..."
+    - echo "⚠️  Checking for required environment variables..."
+    - |
+      if [ -z "$TEST_COGNITO_EMAIL" ] || [ -z "$TEST_COGNITO_PASSWORD" ]; then
+        echo "❌ ERROR: Missing Cognito test credentials!"
+        echo "Please set the following CI/CD variables in GitLab:"
+        echo "  - TEST_COGNITO_EMAIL"
+        echo "  - TEST_COGNITO_PASSWORD"
+        echo ""
+        echo "To set these:"
+        echo "1. Go to: Settings > CI/CD > Variables"
+        echo "2. Add each variable with 'Masked' option enabled"
+        echo "3. Re-run this pipeline"
+        exit 1
+      fi
+    - echo "✓ Environment variables configured"
     - npm run test:e2e
   artifacts:
     when: always

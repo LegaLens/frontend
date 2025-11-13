@@ -437,6 +437,19 @@ export const createContractSlice: StateCreator<
             updatedContracts.find((c) => c.id === contractId) || null,
         });
 
+        // Clear isLoadingDetails now that extract is loaded
+        // Summary and review will load in the background without blocking the UI
+        const { contractLoadingStates } = get();
+        set({
+          contractLoadingStates: {
+            ...contractLoadingStates,
+            [contractId]: {
+              ...contractLoadingStates[contractId],
+              isLoadingDetails: false,
+            },
+          },
+        });
+
         // Step 2: Fetch summary if analyzed
         if (extractResponse.data.metadata?.analysed) {
           console.log('[Contract Details] Fetching summary analysis...');
@@ -522,6 +535,18 @@ export const createContractSlice: StateCreator<
         '[Contract Details] Error fetching contract details:',
         error
       );
+      
+      // Clear loading state on error
+      const { contractLoadingStates } = get();
+      set({
+        contractLoadingStates: {
+          ...contractLoadingStates,
+          [contractId]: {
+            ...contractLoadingStates[contractId],
+            isLoadingDetails: false,
+          },
+        },
+      });
     }
   },
 
@@ -987,19 +1012,8 @@ export const createContractSlice: StateCreator<
         },
       });
 
-      try {
-        await get().fetchContractDetails(contractId);
-      } finally {
-        set({
-          contractLoadingStates: {
-            ...get().contractLoadingStates,
-            [contractId]: {
-              ...get().contractLoadingStates[contractId],
-              isLoadingDetails: false,
-            },
-          },
-        });
-      }
+      // fetchContractDetails will set isLoadingDetails: false after extract is loaded
+      await get().fetchContractDetails(contractId);
     }
 
     // Auto-fetch review data if hasReview is true but rawReview doesn't exist

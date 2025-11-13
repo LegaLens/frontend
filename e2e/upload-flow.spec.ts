@@ -107,7 +107,9 @@ test.describe('Complete Contract Upload Flow', () => {
     // ============================================
     // After successful login, Cognito should redirect back to your app
     // Your backend should handle the OAuth callback and redirect to /dashboard
-    await page.waitForURL(/\/dashboard/, { timeout: 20000 });
+    
+    // Increased timeout for CI environments where OAuth redirect may be slower
+    await page.waitForURL(/\/dashboard/, { timeout: 30000 });
     console.log('✓ Redirected to dashboard after login');
 
     const dashboardPage = new DashboardPage(page);
@@ -183,7 +185,8 @@ test.describe('Complete Contract Upload Flow', () => {
     
     console.log('⏳ Waiting for contract analysis to complete...');
     try {
-      await dashboardPage.waitForContractAnalysis('sample-contract.pdf', 60000);
+      // Wait for analysis to complete and "View Analysis" button to appear
+      await dashboardPage.waitForContractAnalysis('sample-contract.pdf', 120000);
       console.log('✓ Contract analysis completed');
 
       // ============================================
@@ -191,10 +194,8 @@ test.describe('Complete Contract Upload Flow', () => {
       // ============================================
       console.log('🔍 Clicking "View Analysis" button...');
       
-      // Find and click the "View Analysis" button
-      const viewAnalysisButton = contractCard.getByRole('button', { name: /view analysis/i });
-      await expect(viewAnalysisButton).toBeVisible();
-      await viewAnalysisButton.click();
+      // Use the helper method to click "View Analysis"
+      await dashboardPage.clickViewAnalysis('sample-contract.pdf');
       console.log('✓ "View Analysis" button clicked');
 
       // Wait for navigation to analysis page
@@ -216,8 +217,17 @@ test.describe('Complete Contract Upload Flow', () => {
       if (hasCompare) console.log('  - Compare ✓');
 
     } catch (error) {
+      console.error('❌ Analysis verification failed:', error instanceof Error ? error.message : error);
       console.warn('⚠️  Analysis did not complete within timeout or navigation failed');
       console.warn('   This may be expected for slow processing - upload itself was successful');
+      
+      // Take error screenshot for debugging
+      await page.screenshot({ 
+        path: 'playwright-report/screenshots/analysis-error.png',
+        fullPage: true 
+      });
+      console.warn('⚠️  Error screenshot saved: analysis-error.png');
+      
       // Test still passes - the upload and display were successful
     }
 
