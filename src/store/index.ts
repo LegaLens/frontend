@@ -144,6 +144,20 @@ export const useContract = () => {
   );
   const handleViewAnalysis = useAppStore((state) => state.handleViewAnalysis);
 
+  // New methods for contract analysis
+  const initializeContractAnalysis = useAppStore(
+    (state) => state.initializeContractAnalysis
+  );
+  const handleCheckoutForReview = useAppStore(
+    (state) => state.handleCheckoutForReview
+  );
+  const verifyPostPaymentUpgrade = useAppStore(
+    (state) => state.verifyPostPaymentUpgrade
+  );
+  const getContractLoadingState = useAppStore(
+    (state) => state.getContractLoadingState
+  );
+
   return {
     contracts,
     selectedContract,
@@ -162,6 +176,10 @@ export const useContract = () => {
     handleGenerateReview,
     handleUnlockComparison,
     handleViewAnalysis,
+    initializeContractAnalysis,
+    handleCheckoutForReview,
+    verifyPostPaymentUpgrade,
+    getContractLoadingState,
   };
 };
 
