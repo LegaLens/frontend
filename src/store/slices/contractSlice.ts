@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 import { apiPost, apiGet } from '../../utils/apiClient';
+import { toast } from 'sonner';
 
 // Clause type for parsed contract summary
 export type Clause = {
@@ -44,7 +45,7 @@ export type Contract = {
 };
 
 // Helper function to parse review issues
-export function parseReviewIssues(input: any): ReviewIssue[] {
+export function parseReviewIssues(input: unknown): ReviewIssue[] {
   const items: ReviewIssue[] = [];
 
   // If input is already an array of ReviewIssue objects, return it
@@ -68,7 +69,7 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
           return parseReviewIssues(parsed); // Recursively parse
         }
       }
-    } catch (e) {
+    } catch {
       console.log('Not a JSON array, trying pattern matching...');
     }
 
@@ -99,14 +100,20 @@ export function parseReviewIssues(input: any): ReviewIssue[] {
   if (
     input &&
     typeof input === 'object' &&
-    input.issues &&
-    Array.isArray(input.issues)
+    'issues' in input &&
+    Array.isArray((input as { issues: unknown[] }).issues)
   ) {
-    return input.issues.map((issue: any) => ({
-      section: String(issue.clause || issue.section || '').trim(),
-      issue: String(issue.issue || '').trim(),
+    return (input as { issues: unknown[] }).issues.map((issue: unknown) => ({
+      section: String(
+        (issue as Record<string, unknown>).clause ||
+          (issue as Record<string, unknown>).section ||
+          ''
+      ).trim(),
+      issue: String((issue as Record<string, unknown>).issue || '').trim(),
       recommendation: String(
-        issue.suggestion || issue.recommendation || ''
+        (issue as Record<string, unknown>).suggestion ||
+          (issue as Record<string, unknown>).recommendation ||
+          ''
       ).trim(),
     }));
   }
@@ -156,7 +163,7 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
         contract1: parts[1],
         contract2: parts[2],
       });
-      
+
       console.log(`[Comparison Parser] Parsed item ${result.length}:`, {
         section: parts[0],
         contract1: parts[1].substring(0, 50) + '...',
@@ -188,6 +195,18 @@ export interface ContractState {
   activeTab: string;
   comparisonContract: string;
 
+  // Loading states per contract
+  contractLoadingStates: {
+    [contractId: string]: {
+      isGeneratingReview?: boolean;
+      isGeneratingComparison?: boolean;
+      isLoadingDetails?: boolean;
+      isCheckingOut?: boolean;
+      hasFetchedDetails?: boolean;
+      hasFetchedReview?: boolean;
+    };
+  };
+
   // Actions
   setContracts: (contracts: Contract[]) => void;
   setSelectedContract: (contract: Contract | null) => void;
@@ -210,6 +229,19 @@ export interface ContractState {
     contract: Contract,
     navigate: (path: string) => void
   ) => void;
+
+  // New actions for contract analysis flow
+  initializeContractAnalysis: (contractId: string) => Promise<void>;
+  handleCheckoutForReview: (contractId: string) => Promise<void>;
+  verifyPostPaymentUpgrade: (contractId: string) => Promise<boolean>;
+
+  // Helper to get loading state for a contract
+  getContractLoadingState: (contractId: string) => {
+    isGeneratingReview: boolean;
+    isGeneratingComparison: boolean;
+    isLoadingDetails: boolean;
+    isCheckingOut: boolean;
+  };
 }
 
 export const createContractSlice: StateCreator<
@@ -223,6 +255,7 @@ export const createContractSlice: StateCreator<
   selectedContract: null,
   activeTab: 'summary',
   comparisonContract: '',
+  contractLoadingStates: {},
 
   // Simple setters
   setContracts: (contracts: Contract[]) => set({ contracts }),
@@ -234,6 +267,17 @@ export const createContractSlice: StateCreator<
 
   setComparisonContract: (contractId: string) =>
     set({ comparisonContract: contractId }),
+
+  // Helper to get loading state for a contract
+  getContractLoadingState: (contractId: string) => {
+    const state = get().contractLoadingStates[contractId] || {};
+    return {
+      isGeneratingReview: state.isGeneratingReview || false,
+      isGeneratingComparison: state.isGeneratingComparison || false,
+      isLoadingDetails: state.isLoadingDetails || false,
+      isCheckingOut: state.isCheckingOut || false,
+    };
+  },
 
   // Load contracts from localStorage
   loadContractsFromStorage: () => {
@@ -370,7 +414,7 @@ export const createContractSlice: StateCreator<
         // Step 2: Fetch summary if analyzed
         if (extractResponse.data.metadata?.analysed) {
           console.log('[Contract Details] Fetching summary analysis...');
-          const summaryResponse = await apiPost<{ result: any }>(
+          const summaryResponse = await apiPost<{ result: unknown }>(
             '/contract-analysis/get_analysis/',
             {
               extract_id: contractId,
@@ -380,14 +424,18 @@ export const createContractSlice: StateCreator<
 
           if (summaryResponse.ok && summaryResponse.data) {
             console.log('[Contract Details] Fetched summary');
+            const rawResult = summaryResponse.data.result;
             const summaryUpdatedContract: Partial<Contract> = {
               ...baseUpdatedContract,
-              rawSummary: summaryResponse.data.result,
+              rawSummary:
+                typeof rawResult === 'string'
+                  ? rawResult
+                  : JSON.stringify(rawResult),
               status: 'completed',
             };
 
-            // Update contract with summary
-            updatedContracts = get().contracts.map((c) =>
+            // Update contract with summary - use local updatedContracts, not get().contracts
+            updatedContracts = updatedContracts.map((c) =>
               c.id === contractId ? { ...c, ...summaryUpdatedContract } : c
             );
 
@@ -402,7 +450,7 @@ export const createContractSlice: StateCreator<
         // Step 3: Fetch review if upgraded
         if (extractResponse.data.metadata?.is_upgraded) {
           console.log('[Contract Details] Fetching review analysis...');
-          const reviewResponse = await apiPost<{ result: any }>(
+          const reviewResponse = await apiPost<{ result: unknown }>(
             '/contract-analysis/get_analysis/',
             {
               extract_id: contractId,
@@ -415,11 +463,14 @@ export const createContractSlice: StateCreator<
             const rawResult = reviewResponse.data.result;
             const reviewUpdatedContract: Partial<Contract> = {
               ...baseUpdatedContract,
-              rawReview: rawResult,
+              rawReview:
+                typeof rawResult === 'string'
+                  ? rawResult
+                  : JSON.stringify(rawResult),
             };
 
-            // Update contract with review
-            updatedContracts = get().contracts.map((c) =>
+            // Update contract with review - use local updatedContracts, not get().contracts
+            updatedContracts = updatedContracts.map((c) =>
               c.id === contractId ? { ...c, ...reviewUpdatedContract } : c
             );
 
@@ -479,7 +530,9 @@ export const createContractSlice: StateCreator<
         let parsed;
         try {
           parsed = JSON.parse(raw);
-        } catch {}
+        } catch {
+          // Empty catch is intentional - we handle the case below
+        }
         throw new Error(parsed?.message || 'Upload failed');
       }
 
@@ -504,7 +557,7 @@ export const createContractSlice: StateCreator<
       );
 
       // Step 3: Kick off analysis immediately
-      const analysisResp = await apiPost<{ result: any }>(
+      const analysisResp = await apiPost<{ result: unknown }>(
         '/contract-analysis/get_analysis/',
         {
           extract_id: newContract.id,
@@ -530,7 +583,10 @@ export const createContractSlice: StateCreator<
               ...c,
               status: 'completed' as const,
               analyzed: true,
-              rawSummary: rawResult,
+              rawSummary:
+                typeof rawResult === 'string'
+                  ? rawResult
+                  : JSON.stringify(rawResult),
             }
           : c
       );
@@ -541,9 +597,10 @@ export const createContractSlice: StateCreator<
       );
 
       console.log('✅ Upload + Analysis complete');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('❌ Upload/analysis failed:', err);
-      alert(`Upload failed: ${err.message}`);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      alert(`Upload failed: ${errorMessage}`);
     }
   },
 
@@ -564,7 +621,7 @@ export const createContractSlice: StateCreator<
       console.log('[Store] Generating summary for contract:', contractId);
 
       // Step 2: call your Django API
-      const response = await apiPost<{ result: any }>(
+      const response = await apiPost<{ result: unknown }>(
         '/contract-analysis/get_analysis/',
         {
           extract_id: contractId,
@@ -586,7 +643,8 @@ export const createContractSlice: StateCreator<
       const updatedContract = {
         status: 'completed' as const,
         analyzed: true,
-        rawSummary: rawResult,
+        rawSummary:
+          typeof rawResult === 'string' ? rawResult : JSON.stringify(rawResult),
       };
 
       const completedContracts = currentContracts.map((c) =>
@@ -610,7 +668,7 @@ export const createContractSlice: StateCreator<
       );
 
       console.log('[Store] Summary generation completed successfully');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Store] Error during contract analysis:', err);
       const { contracts: currentContracts } = get();
       const failedContracts = currentContracts.map((c) =>
@@ -621,7 +679,8 @@ export const createContractSlice: StateCreator<
         'legalens_contracts',
         JSON.stringify(failedContracts)
       );
-      alert(`Analysis failed: ${err.message}`);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      alert(`Analysis failed: ${errorMessage}`);
     }
   },
 
@@ -646,9 +705,26 @@ export const createContractSlice: StateCreator<
 
   // Generate review
   handleGenerateReview: async (contractId: string) => {
+    const { contractLoadingStates } = get();
+    const loadingState = contractLoadingStates[contractId] || {};
+
+    if (loadingState.isGeneratingReview) return;
+
+    set({
+      contractLoadingStates: {
+        ...contractLoadingStates,
+        [contractId]: {
+          ...loadingState,
+          isGeneratingReview: true,
+        },
+      },
+    });
+
     try {
       console.log('[Store] Generating review for contract:', contractId);
-      const response = await apiPost<{ result: any }>(
+      toast.success('Generating review...');
+
+      const response = await apiPost<{ result: unknown }>(
         '/contract-analysis/get_analysis/',
         {
           extract_id: contractId,
@@ -668,7 +744,8 @@ export const createContractSlice: StateCreator<
       const { contracts, selectedContract } = get();
       const updatedContract = {
         hasReview: true,
-        rawReview: rawResult,
+        rawReview:
+          typeof rawResult === 'string' ? rawResult : JSON.stringify(rawResult),
       };
 
       const updatedContracts = contracts.map((c) =>
@@ -692,20 +769,53 @@ export const createContractSlice: StateCreator<
       );
 
       console.log('[Store] Review generation completed successfully');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Store] Review generation failed:', err);
-      alert(`Review generation failed: ${err.message}`);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Review generation failed: ${errorMessage}`);
+    } finally {
+      set({
+        contractLoadingStates: {
+          ...get().contractLoadingStates,
+          [contractId]: {
+            ...get().contractLoadingStates[contractId],
+            isGeneratingReview: false,
+          },
+        },
+      });
     }
   },
 
   // Unlock comparison
   handleUnlockComparison: async (contractId1: string, contractId2: string) => {
+    const { contractLoadingStates } = get();
+    const loadingState = contractLoadingStates[contractId1] || {};
+
+    if (loadingState.isGeneratingComparison) return;
+
+    if (!contractId2) {
+      toast.error('Please select a contract to compare with');
+      return;
+    }
+
+    set({
+      contractLoadingStates: {
+        ...contractLoadingStates,
+        [contractId1]: {
+          ...loadingState,
+          isGeneratingComparison: true,
+        },
+      },
+    });
+
     try {
       console.log('[Store] Generating comparison:', {
         contractId1,
         contractId2,
       });
-      const response = await apiPost<{ result: any }>(
+      toast.success('Generating comparison...');
+
+      const response = await apiPost<{ result: unknown }>(
         '/contract-analysis/get_comparison/',
         {
           extract_1_id: contractId1,
@@ -731,7 +841,8 @@ export const createContractSlice: StateCreator<
       console.log('[Store] Parsed comparison items:', parsedItems.length);
 
       const comparisonResult = {
-        rawResult: rawResult,
+        rawResult:
+          typeof rawResult === 'string' ? rawResult : JSON.stringify(rawResult),
         parsedItems: parsedItems,
       };
 
@@ -781,9 +892,20 @@ export const createContractSlice: StateCreator<
       );
 
       console.log('[Store] Comparison generation completed successfully');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Store] Comparison generation failed:', err);
-      alert(`Comparison failed: ${err.message}`);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Comparison failed: ${errorMessage}`);
+    } finally {
+      set({
+        contractLoadingStates: {
+          ...get().contractLoadingStates,
+          [contractId1]: {
+            ...get().contractLoadingStates[contractId1],
+            isGeneratingComparison: false,
+          },
+        },
+      });
     }
   },
 
@@ -794,5 +916,175 @@ export const createContractSlice: StateCreator<
   ) => {
     set({ selectedContract: contract });
     navigate(`/analysis/${contract.id}`);
+  },
+
+  // Initialize contract analysis - loads all necessary data
+  initializeContractAnalysis: async (contractId: string) => {
+    const { contracts, contractLoadingStates } = get();
+    const contract = contracts.find((c) => c.id === contractId);
+
+    if (!contract) {
+      console.error('[Contract Analysis] Contract not found:', contractId);
+      return;
+    }
+
+    const loadingState = contractLoadingStates[contractId] || {};
+
+    // Reset fetch flags when initializing
+    set({
+      contractLoadingStates: {
+        ...contractLoadingStates,
+        [contractId]: {
+          ...loadingState,
+          hasFetchedDetails: false,
+          hasFetchedReview: false,
+        },
+      },
+    });
+
+    // Only fetch if we don't have the full details yet and haven't fetched before
+    const needsDetails =
+      !contract.fileContent || (contract.analyzed && !contract.rawSummary);
+
+    if (needsDetails && !loadingState.hasFetchedDetails) {
+      console.log('[Contract Analysis] Fetching contract details...');
+
+      set({
+        contractLoadingStates: {
+          ...get().contractLoadingStates,
+          [contractId]: {
+            ...get().contractLoadingStates[contractId],
+            isLoadingDetails: true,
+            hasFetchedDetails: true,
+          },
+        },
+      });
+
+      try {
+        await get().fetchContractDetails(contractId);
+      } finally {
+        set({
+          contractLoadingStates: {
+            ...get().contractLoadingStates,
+            [contractId]: {
+              ...get().contractLoadingStates[contractId],
+              isLoadingDetails: false,
+            },
+          },
+        });
+      }
+    }
+
+    // Auto-fetch review data if hasReview is true but rawReview doesn't exist
+    const updatedContract = get().contracts.find((c) => c.id === contractId);
+    const needsReview =
+      updatedContract?.hasReview && !updatedContract?.rawReview;
+
+    const currentLoadingState = get().contractLoadingStates[contractId] || {};
+    if (needsReview && !currentLoadingState.hasFetchedReview) {
+      console.log('[Contract Analysis] Auto-fetching review data...');
+
+      set({
+        contractLoadingStates: {
+          ...get().contractLoadingStates,
+          [contractId]: {
+            ...get().contractLoadingStates[contractId],
+            hasFetchedReview: true,
+          },
+        },
+      });
+
+      try {
+        await get().handleGenerateReview(contractId);
+      } catch (error) {
+        console.error('[Contract Analysis] Auto-fetch review failed:', error);
+      }
+    }
+  },
+
+  // Handle checkout for review upgrade
+  handleCheckoutForReview: async (contractId: string) => {
+    const { contracts, contractLoadingStates } = get();
+    const contract = contracts.find((c) => c.id === contractId);
+
+    if (!contract) return;
+
+    const loadingState = contractLoadingStates[contractId] || {};
+    if (loadingState.isCheckingOut) return;
+
+    set({
+      contractLoadingStates: {
+        ...contractLoadingStates,
+        [contractId]: {
+          ...loadingState,
+          isCheckingOut: true,
+        },
+      },
+    });
+
+    try {
+      const local = localStorage.getItem('legalens_user');
+      const res = await fetch(
+        `${
+          import.meta.env.VITE_BACKEND_BASE_URL
+        }/upgrade-contract/call-payment-intent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-Token': local ?? '',
+          },
+          body: JSON.stringify({
+            priceType: 'unlock_review',
+            contract_id: contract.id,
+            successUrl: `${window.location.origin}${window.location.pathname}?checkout=success&contract_id=${contract.id}`,
+            cancelUrl: window.location.href,
+          }),
+        }
+      );
+
+      const data = await res.json();
+      if (!res.ok || !data.sessionId) {
+        throw new Error(data?.message || 'Failed to create checkout session');
+      }
+
+      // Redirect to Stripe Checkout
+      window.location.assign(data.sessionId);
+    } catch (err) {
+      console.error(err);
+      toast.error('Unable to start checkout. Please try again.');
+    } finally {
+      set({
+        contractLoadingStates: {
+          ...get().contractLoadingStates,
+          [contractId]: {
+            ...get().contractLoadingStates[contractId],
+            isCheckingOut: false,
+          },
+        },
+      });
+    }
+  },
+
+  // Verify post-payment upgrade
+  verifyPostPaymentUpgrade: async (contractId: string): Promise<boolean> => {
+    try {
+      const local = localStorage.getItem('legalens_user');
+      const res = await fetch(
+        `${import.meta.env.VITE_BACKEND_BASE_URL}/documents/api/v1/extracts/${contractId}`,
+        { headers: { 'X-User-Token': local ?? '' } }
+      );
+      const data = await res.json();
+
+      if (data.metadata?.is_upgraded) {
+        get().handleUnlockReview(contractId);
+        toast.success('Payment successful — content unlocked.');
+        return true;
+      }
+      return false;
+    } catch (err) {
+      console.error('Error verifying upgrade:', err);
+      return false;
+    }
   },
 });
