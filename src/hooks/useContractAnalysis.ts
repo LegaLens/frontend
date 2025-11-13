@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useContract } from '../store';
 
@@ -13,8 +13,23 @@ export function useContractAnalysis(contractId: string) {
     getContractLoadingState,
   } = useContract();
 
-  const contract = storeContracts.find((c) => c.id === contractId);
+  // Use useMemo to ensure contract updates when storeContracts changes
+  const contract = useMemo(
+    () => storeContracts.find((c) => c.id === contractId),
+    [storeContracts, contractId]
+  );
   const loadingState = getContractLoadingState(contractId);
+
+  // Debug: Log when contract data changes
+  useEffect(() => {
+    console.log('[useContractAnalysis] Contract data updated:', {
+      contractId,
+      hasRawSummary: !!contract?.rawSummary,
+      hasFileContent: !!contract?.fileContent,
+      hasReview: contract?.hasReview,
+      hasRawReview: !!contract?.rawReview,
+    });
+  }, [contract, contractId]);
 
   // Initialize contract analysis on mount
   useEffect(() => {
@@ -39,6 +54,17 @@ export function useContractAnalysis(contractId: string) {
             // Clean URL without reloading
             const newUrl = window.location.pathname;
             window.history.replaceState({}, '', newUrl);
+
+            // After payment is verified and hasReview is set to true,
+            // initialize contract analysis to auto-fetch review data
+            console.log('[ContractAnalysis] Payment verified, initializing to fetch review data...');
+            
+            // Small delay to ensure store state has propagated
+            await new Promise(resolve => setTimeout(resolve, 100));
+            
+            if (isMounted) {
+              await initializeContractAnalysis(contractId);
+            }
           }
         };
 

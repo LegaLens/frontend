@@ -35,7 +35,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   
   // Number of workers (parallel tests)
-  workers: process.env.CI ? 1 : 2,
+  workers: 1,
   
   // Reporter configuration
   reporter: [
