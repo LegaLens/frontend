@@ -20,17 +20,6 @@ export function useContractAnalysis(contractId: string) {
   );
   const loadingState = getContractLoadingState(contractId);
 
-  // Debug: Log when contract data changes
-  useEffect(() => {
-    console.log('[useContractAnalysis] Contract data updated:', {
-      contractId,
-      hasRawSummary: !!contract?.rawSummary,
-      hasFileContent: !!contract?.fileContent,
-      hasReview: contract?.hasReview,
-      hasRawReview: !!contract?.rawReview,
-    });
-  }, [contract, contractId]);
-
   // Initialize contract analysis on mount
   useEffect(() => {
     let isMounted = true;

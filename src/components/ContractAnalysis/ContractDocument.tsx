@@ -1,6 +1,6 @@
 import { FileText } from 'lucide-react';
 import { ScrollArea } from '../ui/scroll-area';
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 
 type ContractDocumentProps = {
   fileContent: string | null | undefined;
@@ -9,6 +9,15 @@ type ContractDocumentProps = {
 
 export const ContractDocument = memo(
   ({ fileContent, isLoading }: ContractDocumentProps) => {
+    // Debug: Log when props change
+    useEffect(() => {
+      console.log('[ContractDocument] Props updated:', {
+        hasFileContent: !!fileContent,
+        fileContentLength: fileContent?.length || 0,
+        isLoading,
+      });
+    }, [fileContent, isLoading]);
+
     return (
       <div className="w-1/2 border-r border-stone-200 bg-white flex flex-col">
         <div className="border-b border-stone-200 px-6 py-4 bg-stone-50">

@@ -434,8 +434,8 @@ export const createContractSlice: StateCreator<
               status: 'completed',
             };
 
-            // Update contract with summary
-            updatedContracts = get().contracts.map((c) =>
+            // Update contract with summary - use local updatedContracts, not get().contracts
+            updatedContracts = updatedContracts.map((c) =>
               c.id === contractId ? { ...c, ...summaryUpdatedContract } : c
             );
 
@@ -469,8 +469,8 @@ export const createContractSlice: StateCreator<
                   : JSON.stringify(rawResult),
             };
 
-            // Update contract with review
-            updatedContracts = get().contracts.map((c) =>
+            // Update contract with review - use local updatedContracts, not get().contracts
+            updatedContracts = updatedContracts.map((c) =>
               c.id === contractId ? { ...c, ...reviewUpdatedContract } : c
             );
 
