@@ -47,7 +47,8 @@ export default defineConfig({
   // Shared settings for all projects
   use: {
     // Base URL for navigation
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000',
+    // In CI: uses production site, Locally: can override with .env.test
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://legalens.org',
     
     // Collect trace on failure for debugging
     trace: 'retain-on-failure',
@@ -87,7 +88,8 @@ export default defineConfig({
   ],
 
   // Run your local dev server before starting the tests
-  ...(process.env.CI ? {} : {
+  // Only start webServer if testing against localhost
+  ...(!process.env.CI && process.env.PLAYWRIGHT_BASE_URL?.includes('localhost') ? {
     webServer: {
       command: 'npm run dev',
       url: 'http://localhost:3000',
@@ -96,5 +98,5 @@ export default defineConfig({
       stdout: 'pipe' as const,
       stderr: 'pipe' as const,
     },
-  }),
+  } : {}),
 });
