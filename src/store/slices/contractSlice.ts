@@ -332,17 +332,43 @@ export const createContractSlice: StateCreator<
         'contracts from backend'
       );
 
+      // Get existing contracts to preserve loaded details
+      const existingContracts = get().contracts;
+
       // Map backend response to frontend Contract type
       const contracts: Contract[] = (response.data.extracts || []).map(
-        (extract) => ({
-          id: extract.id,
-          name: extract.metadata.file_name,
-          uploadDate: extract.created_at || new Date().toISOString(),
-          status: extract.metadata.analysed ? 'completed' : 'uploaded',
-          analyzed: extract.metadata.analysed,
-          hasReview: extract.metadata.is_upgraded,
-          fileContent: '', // Will be loaded when viewing the contract
-        })
+        (extract) => {
+          // Find existing contract to preserve loaded details
+          const existing = existingContracts.find((c) => c.id === extract.id);
+          
+          const baseContract: Contract = {
+            id: extract.id,
+            name: extract.metadata.file_name,
+            uploadDate: extract.created_at || new Date().toISOString(),
+            status: extract.metadata.analysed ? 'completed' : 'uploaded',
+            analyzed: extract.metadata.analysed,
+            hasReview: extract.metadata.is_upgraded,
+          };
+
+          // Preserve existing details if available
+          if (existing?.fileContent) {
+            baseContract.fileContent = existing.fileContent;
+          }
+          if (existing?.rawSummary) {
+            baseContract.rawSummary = existing.rawSummary;
+          }
+          if (existing?.rawReview) {
+            baseContract.rawReview = existing.rawReview;
+          }
+          if (existing?.comparedWith) {
+            baseContract.comparedWith = existing.comparedWith;
+          }
+          if (existing?.comparisons) {
+            baseContract.comparisons = existing.comparisons;
+          }
+
+          return baseContract;
+        }
       );
 
       // Update state and save to localStorage as backup
