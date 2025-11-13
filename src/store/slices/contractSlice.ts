@@ -123,7 +123,7 @@ export function parseReviewIssues(input: unknown): ReviewIssue[] {
 }
 
 // Helper function to parse contract comparison results
-// Uses the same simple approach as parseContractReview since they have identical format
+// Flexible parser that handles multiple formats from the AI
 export function parseComparisonItems(input: string): ComparisonItem[] {
   const result: ComparisonItem[] = [];
 
@@ -140,41 +140,72 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
   }
 
   console.log(
-    '[Comparison Parser] Input (first 300 chars):',
-    cleanInput.substring(0, 300)
+    '[Comparison Parser] Input (first 500 chars):',
+    cleanInput.substring(0, 500)
+  );
+  console.log(
+    '[Comparison Parser] Full input length:',
+    cleanInput.length
   );
 
   // Split by the main delimiter ';;'
   const sections = cleanInput.split(';;');
+  console.log('[Comparison Parser] Found sections:', sections.length);
 
   for (const section of sections) {
     const trimmedSection = section.trim();
     if (!trimmedSection) continue;
 
-    // Split by '], [' pattern to get the three parts: [section], [contract1], [contract2]
-    // This is the SAME approach used in parseContractReview
-    const parts = trimmedSection
+    console.log('[Comparison Parser] Processing section:', trimmedSection.substring(0, 200));
+
+    // Try Format 1: [Section], [Contract1], [Contract2]
+    // Split by '], [' pattern to get the three parts with brackets
+    const bracketParts = trimmedSection
       .split('], [')
       .map((part) => part.replace(/^\[|\]$/g, '').trim());
 
-    if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
+    if (bracketParts.length >= 3 && bracketParts[0] && bracketParts[1] && bracketParts[2]) {
       result.push({
-        section: parts[0],
-        contract1: parts[1],
-        contract2: parts[2],
+        section: bracketParts[0],
+        contract1: bracketParts[1],
+        contract2: bracketParts[2],
       });
 
-      console.log(`[Comparison Parser] Parsed item ${result.length}:`, {
-        section: parts[0],
-        contract1: parts[1].substring(0, 50) + '...',
-        contract2: parts[2].substring(0, 50) + '...',
+      console.log(`[Comparison Parser] ✓ Parsed with brackets (item ${result.length}):`, {
+        section: bracketParts[0],
       });
-    } else {
-      console.warn(
-        `[Comparison Parser] Could not parse section (found ${parts.length} parts):`,
-        trimmedSection.substring(0, 100)
-      );
+      continue;
     }
+
+    // Try Format 2: [Section], Contract1 text, Contract2 text
+    // Extract section in brackets, then split remaining by comma
+    const sectionMatch = trimmedSection.match(/^\[([^\]]+)\],\s*(.*)/);
+    if (sectionMatch && sectionMatch[1] && sectionMatch[2]) {
+      const sectionTitle = sectionMatch[1].trim();
+      const remainingText = sectionMatch[2].trim();
+      
+      // Split remaining text by comma to separate contract1 and contract2
+      // Look for comma that's likely a separator (not within a sentence)
+      const parts = remainingText.split(/,\s+(?=[A-Z]|The\s)/); // Split on comma followed by capital or "The "
+      
+      if (parts.length >= 2 && parts[0] && parts[1]) {
+        result.push({
+          section: sectionTitle,
+          contract1: parts[0].trim(),
+          contract2: parts.slice(1).join(', ').trim(), // Join rest in case there were commas in the text
+        });
+
+        console.log(`[Comparison Parser] ✓ Parsed without brackets (item ${result.length}):`, {
+          section: sectionTitle,
+        });
+        continue;
+      }
+    }
+
+    console.warn(
+      `[Comparison Parser] ✗ Could not parse section:`,
+      trimmedSection.substring(0, 200)
+    );
   }
 
   console.log('[Comparison Parser] Total parsed items:', result.length);
@@ -883,7 +914,10 @@ export const createContractSlice: StateCreator<
       const { contracts, selectedContract } = get();
       const rawResult = data.result || data;
 
-      console.log('[Store] Comparison data received');
+      console.log('[Store] Comparison data received (type):', typeof rawResult);
+      console.log('[Store] Comparison data (first 500 chars):', 
+        typeof rawResult === 'string' ? rawResult.substring(0, 500) : JSON.stringify(rawResult).substring(0, 500)
+      );
 
       // Parse the comparison result
       const parsedItems =
