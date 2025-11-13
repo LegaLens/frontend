@@ -148,8 +148,32 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
     cleanInput.length
   );
 
-  // Split by the main delimiter ';;'
-  const sections = cleanInput.split(';;');
+  // Try to detect the delimiter used
+  // Format 1: sections separated by ;;
+  // Format 2: sections separated by ", " (quote-comma-space-quote)
+  let sections: string[];
+  
+  if (cleanInput.includes(';;')) {
+    // Original format: [Section], text1, text2;; [Section], text1, text2
+    sections = cleanInput.split(';;');
+    console.log('[Comparison Parser] Using ;; delimiter');
+  } else if (cleanInput.match(/"\s*,\s*"\[/)) {
+    // New format: "[Section], text1, text2", "[Section], text1, text2"
+    // Split by ", " but only when followed by [
+    sections = cleanInput.split(/"\s*,\s*"(?=\[)/).map(s => {
+      // Clean up quotes from start and end
+      let cleaned = s.trim();
+      if (cleaned.startsWith('"')) cleaned = cleaned.slice(1);
+      if (cleaned.endsWith('"')) cleaned = cleaned.slice(0, -1);
+      return cleaned;
+    });
+    console.log('[Comparison Parser] Using ", " delimiter (quoted sections)');
+  } else {
+    // Fallback: treat entire input as one section
+    sections = [cleanInput];
+    console.log('[Comparison Parser] No delimiter found, treating as single section');
+  }
+
   console.log('[Comparison Parser] Found sections:', sections.length);
 
   for (const section of sections) {
@@ -184,15 +208,30 @@ export function parseComparisonItems(input: string): ComparisonItem[] {
       const sectionTitle = sectionMatch[1].trim();
       const remainingText = sectionMatch[2].trim();
       
-      // Split remaining text by comma to separate contract1 and contract2
-      // Look for comma that's likely a separator (not within a sentence)
-      const parts = remainingText.split(/,\s+(?=[A-Z]|The\s)/); // Split on comma followed by capital or "The "
+      // Split remaining text by period-semicolon or just period followed by capital
+      // This handles: "text for contract1.; text for contract2"
+      let contract1Text = '';
+      let contract2Text = '';
       
-      if (parts.length >= 2 && parts[0] && parts[1]) {
+      // Look for .; or . followed by space and capital letter as separator
+      const periodSemicolonSplit = remainingText.split(/\.\s*;\s*/);
+      if (periodSemicolonSplit.length >= 2 && periodSemicolonSplit[0] && periodSemicolonSplit[1]) {
+        contract1Text = periodSemicolonSplit[0].trim() + '.';
+        contract2Text = periodSemicolonSplit.slice(1).join('. ').trim();
+      } else {
+        // Try splitting by ". " when followed by capital letter or "The "
+        const parts = remainingText.split(/\.\s+(?=[A-Z]|The\s)/);
+        if (parts.length >= 2 && parts[0] && parts[1]) {
+          contract1Text = parts[0].trim() + '.';
+          contract2Text = parts.slice(1).join('. ').trim();
+        }
+      }
+      
+      if (contract1Text && contract2Text) {
         result.push({
           section: sectionTitle,
-          contract1: parts[0].trim(),
-          contract2: parts.slice(1).join(', ').trim(), // Join rest in case there were commas in the text
+          contract1: contract1Text,
+          contract2: contract2Text,
         });
 
         console.log(`[Comparison Parser] ✓ Parsed without brackets (item ${result.length}):`, {

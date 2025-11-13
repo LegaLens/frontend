@@ -60,11 +60,14 @@ test.describe('Complete Contract Upload Flow', () => {
     const cognitoPassword = process.env.TEST_COGNITO_PASSWORD || 'YourTestPassword123!';
     
     if (!process.env.TEST_COGNITO_EMAIL) {
-      console.warn('⚠️  No TEST_COGNITO_EMAIL found. Please set environment variables:');
-      console.warn('   - TEST_COGNITO_EMAIL');
-      console.warn('   - TEST_COGNITO_PASSWORD');
-      console.warn('⚠️  Test may fail without valid credentials.');
+      console.error('❌ ERROR: No TEST_COGNITO_EMAIL found. Please set environment variables:');
+      console.error('   - TEST_COGNITO_EMAIL');
+      console.error('   - TEST_COGNITO_PASSWORD');
+      throw new Error('Missing required Cognito credentials. Set TEST_COGNITO_EMAIL and TEST_COGNITO_PASSWORD environment variables.');
     }
+    
+    console.log(`📧 Using Cognito email: ${cognitoEmail.substring(0, 3)}***@${cognitoEmail.split('@')[1]}`);
+    console.log(`🔑 Password configured: ${cognitoPassword ? '✓ Yes' : '✗ No'}`);
 
     // Cognito login form (two-step process)
     try {
@@ -84,11 +87,26 @@ test.describe('Complete Contract Upload Flow', () => {
       await passwordInput.waitFor({ state: 'visible', timeout: 10000 });
       await passwordInput.fill(cognitoPassword);
       console.log('✓ Password filled');
+      
+      // Take screenshot before clicking Sign in to verify form is filled correctly
+      await page.screenshot({ 
+        path: 'playwright-report/screenshots/before-signin.png',
+        fullPage: true 
+      });
+      console.log('📸 Screenshot before sign-in saved');
 
       // Click "Sign in" button
       const signInButton = page.locator('button[type="submit"], button:has-text("Sign in"), input[type="submit"]').first();
       await signInButton.click();
       console.log('✓ Sign in button clicked');
+      
+      // Wait briefly and take screenshot to see what happens after sign-in
+      await page.waitForTimeout(2000);
+      await page.screenshot({ 
+        path: 'playwright-report/screenshots/after-signin.png',
+        fullPage: true 
+      });
+      console.log(`📸 Screenshot taken. Current URL: ${page.url()}`);
 
     } catch (error) {
       console.error('❌ Error during Cognito login form interaction:', error);
