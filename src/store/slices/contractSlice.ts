@@ -938,6 +938,7 @@ export const createContractSlice: StateCreator<
           ...loadingState,
           hasFetchedDetails: false,
           hasFetchedReview: false,
+          isLoadingDetails: false, // Reset loading state
         },
       },
     });
